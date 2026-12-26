@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install pure-stdlib package
+        run: python -m pip install --no-deps .
+      - name: Verify CLI lists 23 families
+        run: hre-verify families
+      - name: Run unit tests
+        run: python -m unittest tests/test_hre_sdk_and_mcp.py tests/test_verification_benchmark_suite.py
+      - name: Run deterministic 50-case benchmark
+        run: python -I scripts/benchmark_hre_vs_llm.py --hre-only --out-dir benchmark-out

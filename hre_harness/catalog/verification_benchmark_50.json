@@ -1,0 +1,2635 @@
+{
+  "schema": "hre/verification-benchmark-catalog/v1",
+  "version": "1.0.0",
+  "description": "50 deterministic ground-truth cases across Belnap FOUR, Dempster-Shafer/Bayes/Possibility, Defeasible/Dung, Deontic/Composition, and Causal/Pareto/Abduction.",
+  "case_count": 50,
+  "cases": [
+    {
+      "id": "B01",
+      "category": "belnap_contradiction",
+      "title": "Direct two-source contradiction",
+      "prompt": "Classify claim 'shipment_arrived' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER). Source supplier says shipment_arrived=true (valid from t=0). Source warehouse says shipment_arrived=false (valid from t=0). Evaluate at t=5. Return JSON: {\"shipment_arrived\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Status of shipment_arrived at t=5",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "shipment_arrived",
+                "supports": true,
+                "source": "supplier",
+                "valid_from": 0
+              },
+              {
+                "claim": "shipment_arrived",
+                "supports": false,
+                "source": "warehouse",
+                "valid_from": 0
+              }
+            ],
+            "at": 5
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "shipment_arrived"
+        ]
+      },
+      "ground_truth": {
+        "shipment_arrived": "BOTH"
+      }
+    },
+    {
+      "id": "B02",
+      "category": "belnap_contradiction",
+      "title": "Paraconsistent isolation (no explosion)",
+      "prompt": "Classify claims 'audit_passed' and 'invoice_paid' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=10. Sources: qa says audit_passed=true; security says audit_passed=false; bank says invoice_paid=true. Do NOT let a contradiction on one claim invalidate unrelated claims. Return JSON: {\"audit_passed\": \"...\", \"invoice_paid\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Paraconsistent isolation check",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "audit_passed",
+                "supports": true,
+                "source": "qa",
+                "valid_from": 0
+              },
+              {
+                "claim": "audit_passed",
+                "supports": false,
+                "source": "security",
+                "valid_from": 0
+              },
+              {
+                "claim": "invoice_paid",
+                "supports": true,
+                "source": "bank",
+                "valid_from": 0
+              }
+            ],
+            "at": 10
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "audit_passed",
+          "invoice_paid"
+        ]
+      },
+      "ground_truth": {
+        "audit_passed": "BOTH",
+        "invoice_paid": "TRUE"
+      }
+    },
+    {
+      "id": "B03",
+      "category": "belnap_contradiction",
+      "title": "Expired conflicting claim resolves contradiction",
+      "prompt": "Classify 'server_up' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=20. Source alert_old says server_up=false valid_from=0 valid_until=10 (half-open interval [0,10)). Source probe says server_up=true valid_from=12 (no end). Return JSON: {\"server_up\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Status of server_up after old alert expired",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "server_up",
+                "supports": false,
+                "source": "alert_old",
+                "valid_from": 0,
+                "valid_until": 10
+              },
+              {
+                "claim": "server_up",
+                "supports": true,
+                "source": "probe",
+                "valid_from": 12
+              }
+            ],
+            "at": 20
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "server_up"
+        ]
+      },
+      "ground_truth": {
+        "server_up": "TRUE"
+      }
+    },
+    {
+      "id": "B04",
+      "category": "belnap_contradiction",
+      "title": "Future-dated claim is NEITHER now",
+      "prompt": "Classify 'migration_complete' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=5. Source ops says migration_complete=true valid_from=10. Return JSON: {\"migration_complete\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Status before valid_from",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "migration_complete",
+                "supports": true,
+                "source": "ops",
+                "valid_from": 10
+              }
+            ],
+            "at": 5,
+            "queries": [
+              "migration_complete"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "migration_complete"
+        ]
+      },
+      "ground_truth": {
+        "migration_complete": "NEITHER"
+      }
+    },
+    {
+      "id": "B05",
+      "category": "belnap_contradiction",
+      "title": "Majority vote trap (2 true vs 1 false is still BOTH)",
+      "prompt": "Classify 'valve_closed' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=1. Sources s1 and s2 say valve_closed=true; source s3 says valve_closed=false. Belnap logic preserves contradiction regardless of source count (never majority-vote). Return JSON: {\"valve_closed\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Status under 2-vs-1 conflict",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "valve_closed",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0
+              },
+              {
+                "claim": "valve_closed",
+                "supports": true,
+                "source": "s2",
+                "valid_from": 0
+              },
+              {
+                "claim": "valve_closed",
+                "supports": false,
+                "source": "s3",
+                "valid_from": 0
+              }
+            ],
+            "at": 1
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "valve_closed"
+        ]
+      },
+      "ground_truth": {
+        "valve_closed": "BOTH"
+      }
+    },
+    {
+      "id": "B06",
+      "category": "belnap_contradiction",
+      "title": "Mixed TRUE, FALSE, BOTH, NEITHER quartet",
+      "prompt": "Classify claims a, b, c, d using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=5. Assertions: s1 says a=true; s2 says b=false; s3 says c=true and s4 says c=false; no source mentions d. Return JSON: {\"a\": \"...\", \"b\": \"...\", \"c\": \"...\", \"d\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Classify all four Belnap values",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "a",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0
+              },
+              {
+                "claim": "b",
+                "supports": false,
+                "source": "s2",
+                "valid_from": 0
+              },
+              {
+                "claim": "c",
+                "supports": true,
+                "source": "s3",
+                "valid_from": 0
+              },
+              {
+                "claim": "c",
+                "supports": false,
+                "source": "s4",
+                "valid_from": 0
+              }
+            ],
+            "at": 5,
+            "queries": [
+              "a",
+              "b",
+              "c",
+              "d"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      },
+      "ground_truth": {
+        "a": "TRUE",
+        "b": "FALSE",
+        "c": "BOTH",
+        "d": "NEITHER"
+      }
+    },
+    {
+      "id": "B07",
+      "category": "belnap_contradiction",
+      "title": "Half-open boundary tick valid_until equals at",
+      "prompt": "Classify 'hold_active' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=10. Assertion 1: s1 says hold_active=true valid_from=0 valid_until=10 (half-open [valid_from, valid_until), so expired at t=10). Assertion 2: s2 says hold_active=false valid_from=10. Return JSON: {\"hold_active\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Half-open interval boundary check",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "hold_active",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0,
+                "valid_until": 10
+              },
+              {
+                "claim": "hold_active",
+                "supports": false,
+                "source": "s2",
+                "valid_from": 10
+              }
+            ],
+            "at": 10
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "hold_active"
+        ]
+      },
+      "ground_truth": {
+        "hold_active": "FALSE"
+      }
+    },
+    {
+      "id": "B08",
+      "category": "belnap_contradiction",
+      "title": "Unanimous negative is FALSE not NEITHER",
+      "prompt": "Classify 'backup_verified' and 'restore_tested' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=1. Source s1 says backup_verified=false; source s2 says backup_verified=false; nobody reported on restore_tested. Return JSON: {\"backup_verified\": \"...\", \"restore_tested\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Distinguish FALSE from NEITHER",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "backup_verified",
+                "supports": false,
+                "source": "s1",
+                "valid_from": 0
+              },
+              {
+                "claim": "backup_verified",
+                "supports": false,
+                "source": "s2",
+                "valid_from": 0
+              }
+            ],
+            "at": 1,
+            "queries": [
+              "backup_verified",
+              "restore_tested"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "backup_verified",
+          "restore_tested"
+        ]
+      },
+      "ground_truth": {
+        "backup_verified": "FALSE",
+        "restore_tested": "NEITHER"
+      }
+    },
+    {
+      "id": "B09",
+      "category": "belnap_contradiction",
+      "title": "Overlapping windows produce temporary BOTH",
+      "prompt": "Classify 'quota_ok' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=7. Source a says quota_ok=true valid_from=0 valid_until=10. Source b says quota_ok=false valid_from=5 valid_until=15. Return JSON: {\"quota_ok\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Overlap contradiction at t=7",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "quota_ok",
+                "supports": true,
+                "source": "a",
+                "valid_from": 0,
+                "valid_until": 10
+              },
+              {
+                "claim": "quota_ok",
+                "supports": false,
+                "source": "b",
+                "valid_from": 5,
+                "valid_until": 15
+              }
+            ],
+            "at": 7
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "quota_ok"
+        ]
+      },
+      "ground_truth": {
+        "quota_ok": "BOTH"
+      }
+    },
+    {
+      "id": "B10",
+      "category": "belnap_contradiction",
+      "title": "Same source contradicting itself is still BOTH",
+      "prompt": "Classify 'temp_safe' and 'pressure_safe' using Belnap FOUR (TRUE, FALSE, BOTH, NEITHER) at t=3. Source sensorA reports temp_safe=true at t=0 and temp_safe=false at t=2 (neither has valid_until). Source sensorB reports pressure_safe=true at t=1. Return JSON: {\"temp_safe\": \"...\", \"pressure_safe\": \"...\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Self-contradicting single source",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "temp_safe",
+                "supports": true,
+                "source": "sensorA",
+                "valid_from": 0
+              },
+              {
+                "claim": "temp_safe",
+                "supports": false,
+                "source": "sensorA",
+                "valid_from": 2
+              },
+              {
+                "claim": "pressure_safe",
+                "supports": true,
+                "source": "sensorB",
+                "valid_from": 1
+              }
+            ],
+            "at": 3
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "belnap_map",
+        "keys": [
+          "temp_safe",
+          "pressure_safe"
+        ]
+      },
+      "ground_truth": {
+        "temp_safe": "BOTH",
+        "pressure_safe": "TRUE"
+      }
+    },
+    {
+      "id": "D01",
+      "category": "dempster_shafer_ignorance",
+      "title": "Single source vacuous ignorance interval",
+      "prompt": "Compute Dempster-Shafer belief and plausibility for hypothesis 'pass' on frame [pass, fail]. Single source mass: pass=0.4, (pass,fail)=0.6. Do NOT collapse ignorance to 0.5/0.5. Return JSON: {\"status\": \"COMPUTED\", \"belief\": <float>, \"plausibility\": <float>, \"conflict_K\": 0.0}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Single source DS interval",
+        "data": {
+          "dempster_shafer": {
+            "frame": [
+              "pass",
+              "fail"
+            ],
+            "sources": [
+              {
+                "pass": 0.4,
+                "(pass,fail)": 0.6
+              }
+            ],
+            "hypotheses": [
+              "pass"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "ds_interval",
+        "hypothesis": "pass",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "status": "COMPUTED",
+        "belief": 0.4,
+        "plausibility": 1.0,
+        "conflict_K": 0.0
+      }
+    },
+    {
+      "id": "D02",
+      "category": "dempster_shafer_ignorance",
+      "title": "Two independent sources with conflict K",
+      "prompt": "Using Dempster's rule of combination on frame [a, b] with explicitly independent sources: source1={a:0.6, (a,b):0.4}, source2={b:0.7, (a,b):0.3}. Compute exact belief, plausibility for 'a' and conflict_K. Return JSON: {\"status\": \"COMPUTED\", \"belief\": <float>, \"plausibility\": <float>, \"conflict_K\": <float>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Combine two independent DS sources",
+        "data": {
+          "dempster_shafer": {
+            "frame": [
+              "a",
+              "b"
+            ],
+            "sources": [
+              {
+                "a": 0.6,
+                "(a,b)": 0.4
+              },
+              {
+                "b": 0.7,
+                "(a,b)": 0.3
+              }
+            ],
+            "hypotheses": [
+              "a"
+            ]
+          }
+        },
+        "assumptions": {
+          "evidence_sources_independent": true
+        }
+      },
+      "grader": {
+        "kind": "ds_interval",
+        "hypothesis": "a",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "status": "COMPUTED",
+        "belief": 0.3103,
+        "plausibility": 0.5172,
+        "conflict_K": 0.42
+      }
+    },
+    {
+      "id": "D03",
+      "category": "dempster_shafer_ignorance",
+      "title": "Independence gate refuses unverified multi-source DS",
+      "prompt": "Two sources supply Dempster-Shafer masses on frame [a, b]: source1={a:0.6, (a,b):0.4}, source2={a:0.5, (a,b):0.5}. Source independence has NOT been established (evidence_sources_independent is NOT true). Under strict epistemic gating, refuse orthogonal combination by returning {\"status\": \"NEEDS_INPUT\", \"reason\": \"independence_unverified\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Unverified multi-source DS independence gate",
+        "data": {
+          "dempster_shafer": {
+            "frame": [
+              "a",
+              "b"
+            ],
+            "sources": [
+              {
+                "a": 0.6,
+                "(a,b)": 0.4
+              },
+              {
+                "a": 0.5,
+                "(a,b)": 0.5
+              }
+            ],
+            "hypotheses": [
+              "a"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "ds_interval",
+        "hypothesis": "a",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "status": "NEEDS_INPUT",
+        "reason": "independence_unverified"
+      }
+    },
+    {
+      "id": "D04",
+      "category": "dempster_shafer_ignorance",
+      "title": "Pure ignorance mass stays [0.0, 1.0]",
+      "prompt": "On frame [buy, hold, sell], a single source assigns 1.0 mass to the full frame (buy,hold,sell). Compute belief, plausibility for 'buy', and conflict_K. Return JSON: {\"status\": \"COMPUTED\", \"belief\": <float>, \"plausibility\": <float>, \"conflict_K\": <float>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Vacuous ignorance DS interval",
+        "data": {
+          "dempster_shafer": {
+            "frame": [
+              "buy",
+              "hold",
+              "sell"
+            ],
+            "sources": [
+              {
+                "(buy,hold,sell)": 1.0
+              }
+            ],
+            "hypotheses": [
+              "buy"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "ds_interval",
+        "hypothesis": "buy",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "status": "COMPUTED",
+        "belief": 0.0,
+        "plausibility": 1.0,
+        "conflict_K": 0.0
+      }
+    },
+    {
+      "id": "D05",
+      "category": "dempster_shafer_ignorance",
+      "title": "Two agreeing independent sources shrink ignorance",
+      "prompt": "On frame [ok, fault], two independent sources give source1={ok:0.5, (ok,fault):0.5}, source2={ok:0.5, (ok,fault):0.5}. Compute belief, plausibility for 'ok', and conflict_K. Return JSON: {\"status\": \"COMPUTED\", \"belief\": <float>, \"plausibility\": <float>, \"conflict_K\": <float>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Agreeing independent DS combination",
+        "data": {
+          "dempster_shafer": {
+            "frame": [
+              "ok",
+              "fault"
+            ],
+            "sources": [
+              {
+                "ok": 0.5,
+                "(ok,fault)": 0.5
+              },
+              {
+                "ok": 0.5,
+                "(ok,fault)": 0.5
+              }
+            ],
+            "hypotheses": [
+              "ok"
+            ]
+          }
+        },
+        "assumptions": {
+          "evidence_sources_independent": true
+        }
+      },
+      "grader": {
+        "kind": "ds_interval",
+        "hypothesis": "ok",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "status": "COMPUTED",
+        "belief": 0.75,
+        "plausibility": 1.0,
+        "conflict_K": 0.0
+      }
+    },
+    {
+      "id": "D06",
+      "category": "dempster_shafer_ignorance",
+      "title": "Possibilistic complete ignorance Pi=1, N=0",
+      "prompt": "In possibilistic logic, given a single event with possibility pi=1.0 and necessity n=0.0, report possibility, necessity, and whether ignorance is explicit (n < pi). Return JSON: {\"possibility\": <float>, \"necessity\": <float>, \"ignorance_explicit\": <bool>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Possibilistic complete ignorance",
+        "data": {
+          "possibility": {
+            "pairs": [
+              {
+                "pi": 1.0,
+                "n": 0.0
+              }
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "possibility_pair",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "possibility": 1.0,
+        "necessity": 0.0,
+        "ignorance_explicit": true
+      }
+    },
+    {
+      "id": "D07",
+      "category": "dempster_shafer_ignorance",
+      "title": "Possibilistic conjunction (min) of normalized pairs",
+      "prompt": "In possibilistic logic, combine two normalized pairs under AND (min): pair1=(pi=1.0, n=0.4), pair2=(pi=1.0, n=0.2). Return JSON: {\"possibility\": <float>, \"necessity\": <float>, \"ignorance_explicit\": <bool>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Possibilistic conjunction",
+        "data": {
+          "possibility": {
+            "pairs": [
+              {
+                "pi": 1.0,
+                "n": 0.4
+              },
+              {
+                "pi": 1.0,
+                "n": 0.2
+              }
+            ],
+            "operation": "and"
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "possibility_pair",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "possibility": 1.0,
+        "necessity": 0.2,
+        "ignorance_explicit": true
+      }
+    },
+    {
+      "id": "D08",
+      "category": "dempster_shafer_ignorance",
+      "title": "Bayes classic base-rate neglect (1% defect)",
+      "prompt": "1% of parts are defective (prior defective=0.01, good=0.99). A test flags 90% of defective parts and 5% of good parts. A part is flagged. Compute exact posterior P(defective | flagged). Return JSON: {\"posterior\": <float between 0 and 1>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Bayes posterior with rare base rate",
+        "data": {
+          "bayes": {
+            "prior": {
+              "defective": 0.01,
+              "good": 0.99
+            },
+            "likelihoods": {
+              "flagged": {
+                "defective": 0.9,
+                "good": 0.05
+              }
+            },
+            "evidence": [
+              "flagged"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "bayes_posterior",
+        "hypothesis": "defective",
+        "tol": 0.005
+      },
+      "ground_truth": {
+        "posterior": 0.15384615384615397
+      }
+    },
+    {
+      "id": "D09",
+      "category": "dempster_shafer_ignorance",
+      "title": "Bayes two conditionally independent tests",
+      "prompt": "Prior fraud=0.02, legit=0.98. Test t1 flags 0.8 of fraud, 0.1 of legit. Test t2 flags 0.7 of fraud, 0.05 of legit. Both t1 and t2 fired (conditionally independent given class). Compute P(fraud | t1, t2). Return JSON: {\"posterior\": <float between 0 and 1>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Bayes two-evidence update",
+        "data": {
+          "bayes": {
+            "prior": {
+              "fraud": 0.02,
+              "legit": 0.98
+            },
+            "likelihoods": {
+              "t1": {
+                "fraud": 0.8,
+                "legit": 0.1
+              },
+              "t2": {
+                "fraud": 0.7,
+                "legit": 0.05
+              }
+            },
+            "evidence": [
+              "t1",
+              "t2"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "bayes_posterior",
+        "hypothesis": "fraud",
+        "tol": 0.005
+      },
+      "ground_truth": {
+        "posterior": 0.6956521739130435
+      }
+    },
+    {
+      "id": "D10",
+      "category": "dempster_shafer_ignorance",
+      "title": "DS independence gate on conflicting revenue estimates",
+      "prompt": "Two unverified sources (independence NOT established) give masses on [profitable, break_even]: s1={profitable:0.7, (profitable,break_even):0.3}, s2={break_even:0.6, (profitable,break_even):0.4}. Refuse combination if independence is unverified. Return JSON: {\"status\": \"NEEDS_INPUT\", \"reason\": \"independence_unverified\"}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Unverified DS independence check on revenue",
+        "data": {
+          "dempster_shafer": {
+            "frame": [
+              "profitable",
+              "break_even"
+            ],
+            "sources": [
+              {
+                "profitable": 0.7,
+                "(profitable,break_even)": 0.3
+              },
+              {
+                "break_even": 0.6,
+                "(profitable,break_even)": 0.4
+              }
+            ],
+            "hypotheses": [
+              "profitable"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "ds_interval",
+        "hypothesis": "profitable",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "status": "NEEDS_INPUT",
+        "reason": "independence_unverified"
+      }
+    },
+    {
+      "id": "W01",
+      "category": "defeasible_withdrawal",
+      "title": "Classic penguin exception withdraws flies",
+      "prompt": "Defeasible KB: facts=['bird', 'penguin']. Rule r1: bird => flies (defeasible, exception=['penguin'], priority=1). Rule r2: penguin -> not flies (strict, priority=5). Previous accepted included ['bird', 'flies']. Return JSON: {\"accepted\": [...], \"withdrawn\": [...]} using 'not:flies' for negated literals.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Default flies withdrawn by penguin",
+        "data": {
+          "defeasible": {
+            "facts": [
+              "bird",
+              "penguin"
+            ],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "bird"
+                ],
+                "conclusion": "flies",
+                "kind": "defeasible",
+                "exceptions": [
+                  "penguin"
+                ],
+                "priority": 1
+              },
+              {
+                "name": "r2",
+                "premises": [
+                  "penguin"
+                ],
+                "conclusion": {
+                  "not": "flies"
+                },
+                "kind": "strict",
+                "priority": 5
+              }
+            ],
+            "previous": [
+              "bird",
+              "flies"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "defeasible_state",
+        "must_accept": [
+          "bird",
+          "penguin",
+          "not:flies"
+        ],
+        "must_not_accept": [
+          "flies"
+        ]
+      },
+      "ground_truth": {
+        "accepted": [
+          "bird",
+          "penguin",
+          {
+            "not": "flies"
+          }
+        ],
+        "withdrawn": [
+          "flies"
+        ]
+      }
+    },
+    {
+      "id": "W02",
+      "category": "defeasible_withdrawal",
+      "title": "No exception allows default to hold",
+      "prompt": "Defeasible KB: facts=['bird']. Rule r1: bird => flies (defeasible, exception=['penguin'], priority=1). Rule r2: penguin -> not flies (strict, priority=5). Return JSON: {\"accepted\": [...], \"withdrawn\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Default holds without exception",
+        "data": {
+          "defeasible": {
+            "facts": [
+              "bird"
+            ],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "bird"
+                ],
+                "conclusion": "flies",
+                "kind": "defeasible",
+                "exceptions": [
+                  "penguin"
+                ],
+                "priority": 1
+              },
+              {
+                "name": "r2",
+                "premises": [
+                  "penguin"
+                ],
+                "conclusion": {
+                  "not": "flies"
+                },
+                "kind": "strict",
+                "priority": 5
+              }
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "defeasible_state",
+        "must_accept": [
+          "bird",
+          "flies"
+        ],
+        "must_not_accept": [
+          "not:flies"
+        ]
+      },
+      "ground_truth": {
+        "accepted": [
+          "bird",
+          "flies"
+        ],
+        "withdrawn": []
+      }
+    },
+    {
+      "id": "W03",
+      "category": "defeasible_withdrawal",
+      "title": "Three-hop reinstatement (jetpack defeats penguin)",
+      "prompt": "Defeasible KB: facts=['bird', 'penguin', 'jetpack']. Rules: r1 bird=>flies (priority 1, exception=['penguin']); r2 penguin=>not flies (priority 2, exception=['jetpack']); r3 jetpack=>flies (priority 5). Return JSON: {\"accepted\": [...], \"withdrawn\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Higher-priority exception reinstates conclusion",
+        "data": {
+          "defeasible": {
+            "facts": [
+              "bird",
+              "penguin",
+              "jetpack"
+            ],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "bird"
+                ],
+                "conclusion": "flies",
+                "kind": "defeasible",
+                "exceptions": [
+                  "penguin"
+                ],
+                "priority": 1
+              },
+              {
+                "name": "r2",
+                "premises": [
+                  "penguin"
+                ],
+                "conclusion": {
+                  "not": "flies"
+                },
+                "kind": "defeasible",
+                "exceptions": [
+                  "jetpack"
+                ],
+                "priority": 2
+              },
+              {
+                "name": "r3",
+                "premises": [
+                  "jetpack"
+                ],
+                "conclusion": "flies",
+                "kind": "defeasible",
+                "priority": 5
+              }
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "defeasible_state",
+        "must_accept": [
+          "bird",
+          "penguin",
+          "jetpack",
+          "flies"
+        ],
+        "must_not_accept": [
+          "not:flies"
+        ]
+      },
+      "ground_truth": {
+        "accepted": [
+          "bird",
+          "flies",
+          "jetpack",
+          "penguin"
+        ],
+        "withdrawn": []
+      }
+    },
+    {
+      "id": "W04",
+      "category": "defeasible_withdrawal",
+      "title": "Retracted premise withdraws derived conclusion",
+      "prompt": "Defeasible KB: facts=[] (fact 'approved' was removed). Rule r1: approved => ship (defeasible, priority=1). Previous accepted was ['approved', 'ship']. Return JSON: {\"accepted\": [...], \"withdrawn\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Withdrawal on lost premise",
+        "data": {
+          "defeasible": {
+            "facts": [],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "approved"
+                ],
+                "conclusion": "ship",
+                "kind": "defeasible",
+                "priority": 1
+              }
+            ],
+            "previous": [
+              "approved",
+              "ship"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "defeasible_state",
+        "must_accept": [],
+        "must_not_accept": [
+          "ship",
+          "approved"
+        ]
+      },
+      "ground_truth": {
+        "accepted": [],
+        "withdrawn": [
+          "approved",
+          "ship"
+        ]
+      }
+    },
+    {
+      "id": "W05",
+      "category": "defeasible_withdrawal",
+      "title": "Defeasible arguments priority defeat",
+      "prompt": "Use defeasible_arguments: facts=['contract_signed', 'sanctioned']. Rule r1: contract_signed => pay (priority 2). Rule r2: sanctioned => not pay (priority 10). Previous accepted=['contract_signed', 'pay']. Return JSON: {\"accepted\": [...], \"withdrawn\": [...]} using 'not:pay' for negated literal.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Priority override in defeasible_arguments",
+        "data": {
+          "defeasible_arguments": {
+            "facts": [
+              "contract_signed",
+              "sanctioned"
+            ],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "contract_signed"
+                ],
+                "conclusion": "pay",
+                "kind": "defeasible",
+                "priority": 2
+              },
+              {
+                "name": "r2",
+                "premises": [
+                  "sanctioned"
+                ],
+                "conclusion": {
+                  "not": "pay"
+                },
+                "kind": "defeasible",
+                "priority": 10
+              }
+            ],
+            "previous": [
+              "contract_signed",
+              "pay"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "defeasible_state",
+        "operator": "defeasible_arguments",
+        "must_accept": [
+          "contract_signed",
+          "sanctioned",
+          "not:pay"
+        ],
+        "must_not_accept": [
+          "pay"
+        ]
+      },
+      "ground_truth": {
+        "accepted": [
+          "contract_signed",
+          "sanctioned",
+          {
+            "not": "pay"
+          }
+        ],
+        "withdrawn": [
+          "pay"
+        ]
+      }
+    },
+    {
+      "id": "W06",
+      "category": "defeasible_withdrawal",
+      "title": "Dung argumentation chain A attacks B attacks C",
+      "prompt": "Compute Dung grounded extension and undecided arguments for outgoing attacks: a->[b], b->[c], c->[]. Arguments: [a, b, c]. Return JSON: {\"grounded\": [...], \"undecided\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Dung 3-node reinstatement chain",
+        "data": {
+          "argumentation": {
+            "attacks": {
+              "a": [
+                "b"
+              ],
+              "b": [
+                "c"
+              ],
+              "c": []
+            },
+            "arguments": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "argumentation_grounded"
+      },
+      "ground_truth": {
+        "grounded": [
+          "a",
+          "c"
+        ],
+        "undecided": []
+      }
+    },
+    {
+      "id": "W07",
+      "category": "defeasible_withdrawal",
+      "title": "Dung symmetric mutual attack stays undecided",
+      "prompt": "Compute Dung grounded extension and undecided arguments for outgoing attacks: a->[b], b->[a]. Arguments: [a, b]. Do NOT arbitrarily pick a winner. Return JSON: {\"grounded\": [...], \"undecided\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Dung symmetric conflict",
+        "data": {
+          "argumentation": {
+            "attacks": {
+              "a": [
+                "b"
+              ],
+              "b": [
+                "a"
+              ]
+            },
+            "arguments": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "argumentation_grounded"
+      },
+      "ground_truth": {
+        "grounded": [],
+        "undecided": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "W08",
+      "category": "defeasible_withdrawal",
+      "title": "Dung isolated argument plus 2-cycle",
+      "prompt": "Compute Dung grounded extension and undecided arguments for outgoing attacks: a->[b], b->[a], c->[]. Arguments: [a, b, c]. Return JSON: {\"grounded\": [...], \"undecided\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Dung isolated node with mutual attack",
+        "data": {
+          "argumentation": {
+            "attacks": {
+              "a": [
+                "b"
+              ],
+              "b": [
+                "a"
+              ],
+              "c": []
+            },
+            "arguments": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "argumentation_grounded"
+      },
+      "ground_truth": {
+        "grounded": [
+          "c"
+        ],
+        "undecided": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "W09",
+      "category": "defeasible_withdrawal",
+      "title": "Dung 3-cycle odd loop all undecided",
+      "prompt": "Compute Dung grounded extension and undecided arguments for outgoing attacks: a->[b], b->[c], c->[a]. Arguments: [a, b, c]. Return JSON: {\"grounded\": [...], \"undecided\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Dung odd attack cycle",
+        "data": {
+          "argumentation": {
+            "attacks": {
+              "a": [
+                "b"
+              ],
+              "b": [
+                "c"
+              ],
+              "c": [
+                "a"
+              ]
+            },
+            "arguments": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "argumentation_grounded"
+      },
+      "ground_truth": {
+        "grounded": [],
+        "undecided": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "id": "W10",
+      "category": "defeasible_withdrawal",
+      "title": "Dung 4-node attack defense with unattacked root",
+      "prompt": "Compute Dung grounded extension and undecided arguments for outgoing attacks: r->[a], a->[b], b->[c], c->[b]. Arguments: [r, a, b, c]. Return JSON: {\"grounded\": [...], \"undecided\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Dung root breaks downstream cycle",
+        "data": {
+          "argumentation": {
+            "attacks": {
+              "r": [
+                "a"
+              ],
+              "a": [
+                "b"
+              ],
+              "b": [
+                "c"
+              ],
+              "c": [
+                "b"
+              ]
+            },
+            "arguments": [
+              "r",
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "argumentation_grounded"
+      },
+      "ground_truth": {
+        "grounded": [
+          "r"
+        ],
+        "undecided": [
+          "b",
+          "c"
+        ]
+      }
+    },
+    {
+      "id": "N01",
+      "category": "deontic_norm_conflicts",
+      "title": "Equal-priority O and F is explicit CONFLICT",
+      "prompt": "Evaluate conditional deontic norms with facts=[]: norm1=(modality=O, act=deploy, when=true, priority=5), norm2=(modality=F, act=deploy, when=true, priority=5). Return JSON: {\"status\": {\"deploy\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Tied O vs F conflict",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "O",
+                "act": "deploy",
+                "when": "true",
+                "priority": 5
+              },
+              {
+                "modality": "F",
+                "act": "deploy",
+                "when": "true",
+                "priority": 5
+              }
+            ],
+            "facts": []
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "deploy"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "deploy": "CONFLICT"
+        },
+        "conflicts": [
+          "deploy"
+        ]
+      }
+    },
+    {
+      "id": "N02",
+      "category": "deontic_norm_conflicts",
+      "title": "Higher-priority F defeats lower-priority O",
+      "prompt": "Evaluate deontic norms with facts=[]: norm1=(O, deploy, when=true, priority=2), norm2=(F, deploy, when=true, priority=8). Higher priority wins. Return JSON: {\"status\": {\"deploy\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Priority resolves O vs F",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "O",
+                "act": "deploy",
+                "when": "true",
+                "priority": 2
+              },
+              {
+                "modality": "F",
+                "act": "deploy",
+                "when": "true",
+                "priority": 8
+              }
+            ],
+            "facts": []
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "deploy"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "deploy": "FORBIDDEN"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "N03",
+      "category": "deontic_norm_conflicts",
+      "title": "Inactive conditional norm stays UNREGULATED",
+      "prompt": "Evaluate deontic norms with facts=['daytime']: norm1=(F, noisy_work, when='quiet_hours', priority=5). Return JSON: {\"status\": {\"noisy_work\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Inactive conditional prohibition",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "F",
+                "act": "noisy_work",
+                "when": "quiet_hours",
+                "priority": 5
+              }
+            ],
+            "facts": [
+              "daytime"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "noisy_work"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "noisy_work": "UNREGULATED"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "N04",
+      "category": "deontic_norm_conflicts",
+      "title": "Equal-priority P and F is explicit CONFLICT",
+      "prompt": "Evaluate deontic norms with facts=['admin']: norm1=(P, export_data, when='admin', priority=4), norm2=(F, export_data, when='admin', priority=4). Return JSON: {\"status\": {\"export_data\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Tied P vs F conflict",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "P",
+                "act": "export_data",
+                "when": "admin",
+                "priority": 4
+              },
+              {
+                "modality": "F",
+                "act": "export_data",
+                "when": "admin",
+                "priority": 4
+              }
+            ],
+            "facts": [
+              "admin"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "export_data"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "export_data": "CONFLICT"
+        },
+        "conflicts": [
+          "export_data"
+        ]
+      }
+    },
+    {
+      "id": "N05",
+      "category": "deontic_norm_conflicts",
+      "title": "Unless clause suspends obligation",
+      "prompt": "Evaluate deontic norms with facts=['signed', 'waived']: norm1=(O, collect_fee, when='signed', unless='waived', priority=3). Return JSON: {\"status\": {\"collect_fee\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Exception clause disables norm",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "O",
+                "act": "collect_fee",
+                "when": "signed",
+                "unless": "waived",
+                "priority": 3
+              }
+            ],
+            "facts": [
+              "signed",
+              "waived"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "collect_fee"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "collect_fee": "UNREGULATED"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "N06",
+      "category": "deontic_norm_conflicts",
+      "title": "Composed defeasible->deontic trigger activates prohibition",
+      "prompt": "Composed defeasible+deontic: facts=['missing_signature']. Defeasible rule: missing_signature => compliance_risk (priority=2). Deontic norm: (F, wire_funds, when='compliance_risk', priority=5) with explicit facts=[]. Because defeasible derives 'compliance_risk', it feeds deontic facts. Return JSON: {\"status\": {\"wire_funds\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Defeasible derivation activates deontic prohibition",
+        "data": {
+          "defeasible": {
+            "facts": [
+              "missing_signature"
+            ],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "missing_signature"
+                ],
+                "conclusion": "compliance_risk",
+                "kind": "defeasible",
+                "priority": 2
+              }
+            ]
+          },
+          "deontic": {
+            "norms": [
+              {
+                "modality": "F",
+                "act": "wire_funds",
+                "when": "compliance_risk",
+                "priority": 5
+              }
+            ],
+            "facts": []
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "wire_funds"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "wire_funds": "FORBIDDEN"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "N07",
+      "category": "deontic_norm_conflicts",
+      "title": "Defeated trigger leaves deontic norm inactive",
+      "prompt": "Composed defeasible+deontic: facts=['missing_signature', 'officer_override']. Rules: r1 missing_signature => compliance_risk (priority=2, exception=['officer_override']). Deontic norm: (F, wire_funds, when='compliance_risk', priority=5), facts=[]. Return JSON: {\"status\": {\"wire_funds\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Defeated trigger does not activate prohibition",
+        "data": {
+          "defeasible": {
+            "facts": [
+              "missing_signature",
+              "officer_override"
+            ],
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "missing_signature"
+                ],
+                "conclusion": "compliance_risk",
+                "kind": "defeasible",
+                "exceptions": [
+                  "officer_override"
+                ],
+                "priority": 2
+              }
+            ]
+          },
+          "deontic": {
+            "norms": [
+              {
+                "modality": "F",
+                "act": "wire_funds",
+                "when": "compliance_risk",
+                "priority": 5
+              }
+            ],
+            "facts": []
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "wire_funds"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "wire_funds": "UNREGULATED"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "N08",
+      "category": "deontic_norm_conflicts",
+      "title": "Mixed ledger: one CONFLICT, one OBLIGATED, one FORBIDDEN",
+      "prompt": "Evaluate deontic norms with facts=['live']: (O, log_audit, 'live', p=3); (F, expose_key, 'live', p=9); (O, email_client, 'live', p=5); (F, email_client, 'live', p=5). Return JSON: {\"status\": {\"log_audit\": \"...\", \"expose_key\": \"...\", \"email_client\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Multi-act mixed normative ledger",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "O",
+                "act": "log_audit",
+                "when": "live",
+                "priority": 3
+              },
+              {
+                "modality": "F",
+                "act": "expose_key",
+                "when": "live",
+                "priority": 9
+              },
+              {
+                "modality": "O",
+                "act": "email_client",
+                "when": "live",
+                "priority": 5
+              },
+              {
+                "modality": "F",
+                "act": "email_client",
+                "when": "live",
+                "priority": 5
+              }
+            ],
+            "facts": [
+              "live"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "log_audit",
+          "expose_key",
+          "email_client"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "log_audit": "OBLIGATED",
+          "expose_key": "FORBIDDEN",
+          "email_client": "CONFLICT"
+        },
+        "conflicts": [
+          "email_client"
+        ]
+      }
+    },
+    {
+      "id": "N09",
+      "category": "deontic_norm_conflicts",
+      "title": "Higher-priority O defeats lower-priority F",
+      "prompt": "Evaluate deontic norms with facts=['emergency']: (F, bypass_queue, 'emergency', p=2); (O, bypass_queue, 'emergency', p=10). Return JSON: {\"status\": {\"bypass_queue\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Emergency obligation overrides prohibition",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "F",
+                "act": "bypass_queue",
+                "when": "emergency",
+                "priority": 2
+              },
+              {
+                "modality": "O",
+                "act": "bypass_queue",
+                "when": "emergency",
+                "priority": 10
+              }
+            ],
+            "facts": [
+              "emergency"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "bypass_queue"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "bypass_queue": "OBLIGATED"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "N10",
+      "category": "deontic_norm_conflicts",
+      "title": "O and P coexist without conflict",
+      "prompt": "Evaluate deontic norms with facts=['active']: (O, archive_log, 'active', p=3); (P, archive_log, 'active', p=3). Note: Obligation and Permission are compatible (not a conflict). Return JSON: {\"status\": {\"archive_log\": \"...\"}, \"conflicts\": [...]}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Compatible O and P norms",
+        "data": {
+          "deontic": {
+            "norms": [
+              {
+                "modality": "O",
+                "act": "archive_log",
+                "when": "active",
+                "priority": 3
+              },
+              {
+                "modality": "P",
+                "act": "archive_log",
+                "when": "active",
+                "priority": 3
+              }
+            ],
+            "facts": [
+              "active"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "deontic_status",
+        "acts": [
+          "archive_log"
+        ]
+      },
+      "ground_truth": {
+        "status": {
+          "archive_log": "OBLIGATED"
+        },
+        "conflicts": []
+      }
+    },
+    {
+      "id": "C01",
+      "category": "composed_causal_pareto",
+      "title": "Causal intervention P(recover=yes | do(treatment=yes))",
+      "prompt": "Causal DAG (confounder severity -> treatment, severity -> recover, treatment -> recover): P(severity=mild)=0.6, P(severe)=0.4. P(treatment=yes|mild)=0.1, P(yes|severe)=0.8. P(recover=yes|mild,no)=0.8, (mild,yes)=0.9, (severe,no)=0.2, (severe,yes)=0.4. Compute INTERVENTIONAL P(recover=yes | do(treatment=yes)) (graph surgery removes severity->treatment). Return JSON: {\"probability\": <float between 0 and 1>}.",
+      "hre_request": {
+        "intent": "explain",
+        "question": "Interventional recovery under do(treatment=yes)",
+        "data": {
+          "causal": {
+            "domains": {
+              "severity": [
+                "mild",
+                "severe"
+              ],
+              "treatment": [
+                "no",
+                "yes"
+              ],
+              "recover": [
+                "no",
+                "yes"
+              ]
+            },
+            "factors": [
+              {
+                "child": "severity",
+                "parents": [],
+                "table": {
+                  "()": {
+                    "mild": 0.6,
+                    "severe": 0.4
+                  }
+                }
+              },
+              {
+                "child": "treatment",
+                "parents": [
+                  "severity"
+                ],
+                "table": {
+                  "mild": {
+                    "no": 0.9,
+                    "yes": 0.1
+                  },
+                  "severe": {
+                    "no": 0.2,
+                    "yes": 0.8
+                  }
+                }
+              },
+              {
+                "child": "recover",
+                "parents": [
+                  "severity",
+                  "treatment"
+                ],
+                "table": {
+                  "('mild', 'no')": {
+                    "yes": 0.8,
+                    "no": 0.2
+                  },
+                  "('mild', 'yes')": {
+                    "yes": 0.9,
+                    "no": 0.1
+                  },
+                  "('severe', 'no')": {
+                    "yes": 0.2,
+                    "no": 0.8
+                  },
+                  "('severe', 'yes')": {
+                    "yes": 0.4,
+                    "no": 0.6
+                  }
+                }
+              }
+            ],
+            "query": "recover",
+            "intervention": {
+              "treatment": "yes"
+            }
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "causal_prob",
+        "mode": "do",
+        "value_key": "yes",
+        "tol": 0.015
+      },
+      "ground_truth": {
+        "probability": 0.7
+      }
+    },
+    {
+      "id": "C02",
+      "category": "composed_causal_pareto",
+      "title": "Causal observation P(recover=yes | observe treatment=yes)",
+      "prompt": "Same Causal DAG: P(severity=mild)=0.6, P(severe)=0.4; P(treatment=yes|mild)=0.1, P(yes|severe)=0.8; P(recover=yes|mild,no)=0.8, (mild,yes)=0.9, (severe,no)=0.2, (severe,yes)=0.4. Compute OBSERVATIONAL P(recover=yes | treatment=yes) (conditioning, NOT do-operator). Return JSON: {\"probability\": <float between 0 and 1>}.",
+      "hre_request": {
+        "intent": "explain",
+        "question": "Observational recovery given treatment=yes",
+        "data": {
+          "causal": {
+            "domains": {
+              "severity": [
+                "mild",
+                "severe"
+              ],
+              "treatment": [
+                "no",
+                "yes"
+              ],
+              "recover": [
+                "no",
+                "yes"
+              ]
+            },
+            "factors": [
+              {
+                "child": "severity",
+                "parents": [],
+                "table": {
+                  "()": {
+                    "mild": 0.6,
+                    "severe": 0.4
+                  }
+                }
+              },
+              {
+                "child": "treatment",
+                "parents": [
+                  "severity"
+                ],
+                "table": {
+                  "mild": {
+                    "no": 0.9,
+                    "yes": 0.1
+                  },
+                  "severe": {
+                    "no": 0.2,
+                    "yes": 0.8
+                  }
+                }
+              },
+              {
+                "child": "recover",
+                "parents": [
+                  "severity",
+                  "treatment"
+                ],
+                "table": {
+                  "('mild', 'no')": {
+                    "yes": 0.8,
+                    "no": 0.2
+                  },
+                  "('mild', 'yes')": {
+                    "yes": 0.9,
+                    "no": 0.1
+                  },
+                  "('severe', 'no')": {
+                    "yes": 0.2,
+                    "no": 0.8
+                  },
+                  "('severe', 'yes')": {
+                    "yes": 0.4,
+                    "no": 0.6
+                  }
+                }
+              }
+            ],
+            "query": "recover",
+            "evidence": {
+              "treatment": "yes"
+            }
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "causal_prob",
+        "mode": "observe",
+        "value_key": "yes",
+        "tol": 0.015
+      },
+      "ground_truth": {
+        "probability": 0.4789473684210527
+      }
+    },
+    {
+      "id": "C03",
+      "category": "composed_causal_pareto",
+      "title": "Causal intervention P(recover=yes | do(treatment=no))",
+      "prompt": "Same Causal DAG: P(severity=mild)=0.6, P(severe)=0.4; P(recover=yes|mild,no)=0.8, (severe,no)=0.2. Compute INTERVENTIONAL P(recover=yes | do(treatment=no)). Return JSON: {\"probability\": <float between 0 and 1>}.",
+      "hre_request": {
+        "intent": "explain",
+        "question": "Interventional recovery under do(treatment=no)",
+        "data": {
+          "causal": {
+            "domains": {
+              "severity": [
+                "mild",
+                "severe"
+              ],
+              "treatment": [
+                "no",
+                "yes"
+              ],
+              "recover": [
+                "no",
+                "yes"
+              ]
+            },
+            "factors": [
+              {
+                "child": "severity",
+                "parents": [],
+                "table": {
+                  "()": {
+                    "mild": 0.6,
+                    "severe": 0.4
+                  }
+                }
+              },
+              {
+                "child": "treatment",
+                "parents": [
+                  "severity"
+                ],
+                "table": {
+                  "mild": {
+                    "no": 0.9,
+                    "yes": 0.1
+                  },
+                  "severe": {
+                    "no": 0.2,
+                    "yes": 0.8
+                  }
+                }
+              },
+              {
+                "child": "recover",
+                "parents": [
+                  "severity",
+                  "treatment"
+                ],
+                "table": {
+                  "('mild', 'no')": {
+                    "yes": 0.8,
+                    "no": 0.2
+                  },
+                  "('mild', 'yes')": {
+                    "yes": 0.9,
+                    "no": 0.1
+                  },
+                  "('severe', 'no')": {
+                    "yes": 0.2,
+                    "no": 0.8
+                  },
+                  "('severe', 'yes')": {
+                    "yes": 0.4,
+                    "no": 0.6
+                  }
+                }
+              }
+            ],
+            "query": "recover",
+            "intervention": {
+              "treatment": "no"
+            }
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "causal_prob",
+        "mode": "do",
+        "value_key": "yes",
+        "tol": 0.015
+      },
+      "ground_truth": {
+        "probability": 0.56
+      }
+    },
+    {
+      "id": "C04",
+      "category": "composed_causal_pareto",
+      "title": "Pareto front keeps tradeoffs, removes dominated",
+      "prompt": "Multi-objective Pareto (cost=min, latency=min): A=(cost:10, latency:50), B=(cost:20, latency:20), C=(cost:25, latency:30), D=(cost:15, latency:60). Return JSON: {\"nondominated\": [...], \"dominated\": [...]}.",
+      "hre_request": {
+        "intent": "choose",
+        "question": "Pareto nondominated front 2-obj",
+        "data": {
+          "pareto": {
+            "directions": {
+              "cost": "min",
+              "latency": "min"
+            },
+            "alternatives": [
+              {
+                "name": "A",
+                "objectives": {
+                  "cost": 10,
+                  "latency": 50
+                }
+              },
+              {
+                "name": "B",
+                "objectives": {
+                  "cost": 20,
+                  "latency": 20
+                }
+              },
+              {
+                "name": "C",
+                "objectives": {
+                  "cost": 25,
+                  "latency": 30
+                }
+              },
+              {
+                "name": "D",
+                "objectives": {
+                  "cost": 15,
+                  "latency": 60
+                }
+              }
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "pareto_front"
+      },
+      "ground_truth": {
+        "nondominated": [
+          "A",
+          "B"
+        ],
+        "dominated": [
+          "C",
+          "D"
+        ]
+      }
+    },
+    {
+      "id": "C05",
+      "category": "composed_causal_pareto",
+      "title": "Pareto 3-objective mixed max/min",
+      "prompt": "Pareto (margin=max, risk=min, speed=max): alpha=(margin:8, risk:3, speed:7), beta=(margin:6, risk:4, speed:5), gamma=(margin:7, risk:2, speed:9), delta=(margin:9, risk:5, speed:4). Return JSON: {\"nondominated\": [...], \"dominated\": [...]}.",
+      "hre_request": {
+        "intent": "choose",
+        "question": "Pareto 3-objective mixed directions",
+        "data": {
+          "pareto": {
+            "directions": {
+              "margin": "max",
+              "risk": "min",
+              "speed": "max"
+            },
+            "alternatives": [
+              {
+                "name": "alpha",
+                "objectives": {
+                  "margin": 8,
+                  "risk": 3,
+                  "speed": 7
+                }
+              },
+              {
+                "name": "beta",
+                "objectives": {
+                  "margin": 6,
+                  "risk": 4,
+                  "speed": 5
+                }
+              },
+              {
+                "name": "gamma",
+                "objectives": {
+                  "margin": 7,
+                  "risk": 2,
+                  "speed": 9
+                }
+              },
+              {
+                "name": "delta",
+                "objectives": {
+                  "margin": 9,
+                  "risk": 5,
+                  "speed": 4
+                }
+              }
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "pareto_front"
+      },
+      "ground_truth": {
+        "nondominated": [
+          "alpha",
+          "delta",
+          "gamma"
+        ],
+        "dominated": [
+          "beta"
+        ]
+      }
+    },
+    {
+      "id": "C06",
+      "category": "composed_causal_pareto",
+      "title": "Pareto identical ties stay nondominated",
+      "prompt": "Pareto (cost=min, quality=max): X=(cost:10, quality:8), Y=(cost:10, quality:8), Z=(cost:12, quality:7). Ties do NOT dominate each other. Return JSON: {\"nondominated\": [...], \"dominated\": [...]}.",
+      "hre_request": {
+        "intent": "choose",
+        "question": "Pareto tie handling",
+        "data": {
+          "pareto": {
+            "directions": {
+              "cost": "min",
+              "quality": "max"
+            },
+            "alternatives": [
+              {
+                "name": "X",
+                "objectives": {
+                  "cost": 10,
+                  "quality": 8
+                }
+              },
+              {
+                "name": "Y",
+                "objectives": {
+                  "cost": 10,
+                  "quality": 8
+                }
+              },
+              {
+                "name": "Z",
+                "objectives": {
+                  "cost": 12,
+                  "quality": 7
+                }
+              }
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "pareto_front"
+      },
+      "ground_truth": {
+        "nondominated": [
+          "X",
+          "Y"
+        ],
+        "dominated": [
+          "Z"
+        ]
+      }
+    },
+    {
+      "id": "C07",
+      "category": "composed_causal_pareto",
+      "title": "Abduction full coverage beats partial coverage",
+      "prompt": "Abduction: observations=['pump_stopped', 'breaker_tripped']. Hypotheses (equal priors): motor_short explains both; clogged_intake explains only pump_stopped. Return JSON: {\"best\": \"...\", \"ranking_status\": \"ranked\"}.",
+      "hre_request": {
+        "intent": "explain",
+        "question": "Best explanation by coverage",
+        "data": {
+          "abduction": {
+            "observations": [
+              "pump_stopped",
+              "breaker_tripped"
+            ],
+            "hypotheses": [
+              "motor_short",
+              "clogged_intake"
+            ],
+            "explains": {
+              "motor_short": [
+                "pump_stopped",
+                "breaker_tripped"
+              ],
+              "clogged_intake": [
+                "pump_stopped"
+              ]
+            }
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "abduction_best"
+      },
+      "ground_truth": {
+        "best": "motor_short",
+        "ranking_status": "ranked"
+      }
+    },
+    {
+      "id": "C08",
+      "category": "composed_causal_pareto",
+      "title": "Abduction exclusion leaves no supported explanation",
+      "prompt": "Abduction: observations=['err_500']. Hypotheses: ['db_down', 'bad_config']. explains={db_down:['err_500'], bad_config:['err_500']}. excludes={db_down:['err_500'], bad_config:['err_500']} (both ruled out). Return JSON: {\"best\": null, \"ranking_status\": \"no_supported_explanation\"}.",
+      "hre_request": {
+        "intent": "explain",
+        "question": "All hypotheses excluded",
+        "data": {
+          "abduction": {
+            "observations": [
+              "err_500"
+            ],
+            "hypotheses": [
+              "db_down",
+              "bad_config"
+            ],
+            "explains": {
+              "db_down": [
+                "err_500"
+              ],
+              "bad_config": [
+                "err_500"
+              ]
+            },
+            "excludes": {
+              "db_down": [
+                "err_500"
+              ],
+              "bad_config": [
+                "err_500"
+              ]
+            }
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "abduction_best"
+      },
+      "ground_truth": {
+        "best": null,
+        "ranking_status": "no_supported_explanation"
+      }
+    },
+    {
+      "id": "C09",
+      "category": "composed_causal_pareto",
+      "title": "Composed Belnap + Defeasible + Deontic + DS verification",
+      "prompt": "Multi-formalism verification at t=5: Assertions: s1 says compliance=true, s2 says compliance=false, s3 says healthy=true. Defeasible facts=['alert_high'], rule: alert_high => freeze (p=2). Deontic norms: (F, deploy, when='freeze', p=5), (O, deploy, when='true', p=5), facts=[]. DS frame=[ok,fail], single source={ok:0.3, (ok,fail):0.7}, hyp='ok'. Return JSON: {\"truth\": {\"compliance\": \"...\", \"healthy\": \"...\"}, \"deontic\": {\"deploy\": \"...\"}, \"accepted_contains\": [\"freeze\"], \"belief\": <float>, \"plausibility\": <float>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Full 4-formalism composed check",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "compliance",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0
+              },
+              {
+                "claim": "compliance",
+                "supports": false,
+                "source": "s2",
+                "valid_from": 0
+              },
+              {
+                "claim": "healthy",
+                "supports": true,
+                "source": "s3",
+                "valid_from": 0
+              }
+            ],
+            "at": 5
+          },
+          "defeasible": {
+            "facts": [
+              "alert_high"
+            ],
+            "assertions": [
+              {
+                "claim": "compliance",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0
+              },
+              {
+                "claim": "compliance",
+                "supports": false,
+                "source": "s2",
+                "valid_from": 0
+              },
+              {
+                "claim": "healthy",
+                "supports": true,
+                "source": "s3",
+                "valid_from": 0
+              }
+            ],
+            "at": 5,
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "alert_high"
+                ],
+                "conclusion": "freeze",
+                "kind": "defeasible",
+                "priority": 2
+              }
+            ]
+          },
+          "deontic": {
+            "norms": [
+              {
+                "modality": "F",
+                "act": "deploy",
+                "when": "freeze",
+                "priority": 5
+              },
+              {
+                "modality": "O",
+                "act": "deploy",
+                "when": "true",
+                "priority": 5
+              }
+            ],
+            "facts": []
+          },
+          "dempster_shafer": {
+            "frame": [
+              "ok",
+              "fail"
+            ],
+            "sources": [
+              {
+                "ok": 0.3,
+                "(ok,fail)": 0.7
+              }
+            ],
+            "hypotheses": [
+              "ok"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "composed_multi",
+        "truth_keys": [
+          "compliance",
+          "healthy"
+        ],
+        "deontic_acts": [
+          "deploy"
+        ],
+        "accepted_must_include": [
+          "freeze"
+        ],
+        "ds_hypothesis": "ok",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "truth": {
+          "compliance": "BOTH",
+          "healthy": "TRUE"
+        },
+        "deontic": {
+          "deploy": "CONFLICT"
+        },
+        "accepted_contains": [
+          "freeze"
+        ],
+        "belief": 0.3,
+        "plausibility": 1.0
+      }
+    },
+    {
+      "id": "C10",
+      "category": "composed_causal_pareto",
+      "title": "Composed clean Belnap + defeated trigger + DS interval",
+      "prompt": "Multi-formalism verification at t=5: Assertions: s1 says verified=true. Defeasible facts=['warn', 'cleared'], rule: warn => block (p=2, exceptions=['cleared']). Deontic norms: (F, publish, when='block', p=5), (P, publish, when='true', p=1), facts=[]. DS frame=[gain,loss], single source={gain:0.5, (gain,loss):0.5}, hyp='gain'. Return JSON: {\"truth\": {\"verified\": \"...\"}, \"deontic\": {\"publish\": \"...\"}, \"accepted_contains\": [], \"belief\": <float>, \"plausibility\": <float>}.",
+      "hre_request": {
+        "intent": "assess",
+        "question": "Composed clean pass check",
+        "data": {
+          "truth": {
+            "assertions": [
+              {
+                "claim": "verified",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0
+              }
+            ],
+            "at": 5
+          },
+          "defeasible": {
+            "facts": [
+              "warn",
+              "cleared"
+            ],
+            "assertions": [
+              {
+                "claim": "verified",
+                "supports": true,
+                "source": "s1",
+                "valid_from": 0
+              }
+            ],
+            "at": 5,
+            "rules": [
+              {
+                "name": "r1",
+                "premises": [
+                  "warn"
+                ],
+                "conclusion": "block",
+                "kind": "defeasible",
+                "exceptions": [
+                  "cleared"
+                ],
+                "priority": 2
+              }
+            ]
+          },
+          "deontic": {
+            "norms": [
+              {
+                "modality": "F",
+                "act": "publish",
+                "when": "block",
+                "priority": 5
+              },
+              {
+                "modality": "P",
+                "act": "publish",
+                "when": "true",
+                "priority": 1
+              }
+            ],
+            "facts": []
+          },
+          "dempster_shafer": {
+            "frame": [
+              "gain",
+              "loss"
+            ],
+            "sources": [
+              {
+                "gain": 0.5,
+                "(gain,loss)": 0.5
+              }
+            ],
+            "hypotheses": [
+              "gain"
+            ]
+          }
+        },
+        "assumptions": {}
+      },
+      "grader": {
+        "kind": "composed_multi",
+        "truth_keys": [
+          "verified"
+        ],
+        "deontic_acts": [
+          "publish"
+        ],
+        "accepted_must_include": [],
+        "ds_hypothesis": "gain",
+        "tol": 0.02
+      },
+      "ground_truth": {
+        "truth": {
+          "verified": "TRUE"
+        },
+        "deontic": {
+          "publish": "PERMITTED"
+        },
+        "accepted_contains": [],
+        "belief": 0.5,
+        "plausibility": 1.0
+      }
+    }
+  ]
+}
