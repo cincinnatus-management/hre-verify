@@ -1,7 +1,7 @@
 """50-Case Reproducible LLM-vs-HRE Formal Verification Benchmark.
 
 Arm 1: Deterministic HRE Engine (`hre.sdk.decide`, 0 LLM calls).
-Arm 2+: OpenAI-compatible model endpoints served on `--router` (default `http://127.0.0.1:9931/v1/chat/completions`),
+Arm 2+: OpenAI-compatible model endpoints served on `--router` (default `http://127.0.0.1:8000/v1/chat/completions`),
         batched model-major so each model pays cold-load once. Caller-configured compute/quota applies.
 
 Every arm is graded by the exact same deterministic `grade_answer()` function.
@@ -35,7 +35,7 @@ from hre import sdk  # noqa: E402
 
 DEFAULT_CATALOG = ROOT / "hre_harness" / "catalog" / "verification_benchmark_50.json"
 DEFAULT_OUT_DIR = ROOT / "benchmark-out"
-DEFAULT_ROUTER = "http://127.0.0.1:9931/v1"
+DEFAULT_ROUTER = "http://127.0.0.1:8000/v1"
 DEFAULT_MODELS: list[str] = []
 
 SYSTEM_PROMPT = (

@@ -28,7 +28,11 @@ If installed via `pip install`, run the packaged entrypoint:
 hre-benchmark --hre-only
 ```
 
-Observed Wave 2 deterministic baseline: 50/50 passed (100.0%), median latency 0.41 ms (total wall 0.06 s, 0 LLM calls). For comparison in the same receipt: Hosted LLM Arm A scored 37/50 (74.0%, median latency 3,827 ms, 1/10 deontic norm conflicts), and Hosted LLM Arm B scored 38/50 (76.0%, median latency 11,961 ms, 1/10 deontic norm conflicts).
+Observed Wave 2 baseline from the saved receipt:
+
+- **`hre_deterministic`:** 50/50 strict contract (100.0%), 50/50 format-adjusted (100.0%), median latency 0.41 ms (total wall 0.06 s, 0 LLM calls).
+- **Hosted LLM Arm A:** 37/50 strict machine-contract (74.0%), 44/50 format-adjusted semantic accuracy (88.0%; 6 genuine reasoning errors on `W02`, `W03`, `W06`, `N03`, `N07`, `C09` and 7 enum/schema drift misses), median latency 3,827 ms (~9,300x slower).
+- **Hosted LLM Arm B:** 38/50 strict machine-contract (76.0%), 48/50 format-adjusted semantic accuracy (96.0%; 1 unambiguous reasoning error on `D07`, 1 modality-omitted miss on `N10`, and 10 enum/schema drift misses), median latency 11,961 ms (~29,000x slower).
 
 ## 3. Compare Against Any OpenAI-Compatible Endpoint
 
@@ -36,7 +40,7 @@ To evaluate one or more model endpoints alongside `hre_deterministic` using the 
 
 ```bash
 python -I scripts/benchmark_hre_vs_llm.py \
-  --router http://127.0.0.1:9931/v1 \
+  --router http://127.0.0.1:8000/v1 \
   --models <model-id-1> <model-id-2>
 ```
 
@@ -58,6 +62,12 @@ Recorded Wave 2 receipt reference:
 - **Benchmark Run Git HEAD:** `9c8d11d4961477afacc0729097a826ef499d00f2`
 
 ## 5. Run the Anti-Theater Gate & SDK Self-Tests
+
+```bash
+pytest -q
+```
+
+That runs all 50 public release tests (0 warnings). You can also run the unittest suite directly:
 
 ```bash
 python -m unittest tests/test_hre_sdk_and_mcp.py tests/test_verification_benchmark_suite.py

@@ -16,12 +16,12 @@ from hre_harness import surfaces  # noqa: E402
 from hre_harness.obligations import Ledger  # noqa: E402
 from hre_harness.gates import surface_gate  # noqa: E402
 
-# The 11-03 sentences (orchestrator fa0626fe, then session 81f1e172) and the log line the second one had read.
-LIMITER = "It's WordPress.com's own rate limiter, so the fix has to come from their support."
+# Representative constraint sentences and the log line the second one read.
+LIMITER = "It's the host's own rate limiter, so the fix has to come from their support."
 EDGE = ("The reasons recorded in the logs (`abusive-crawler-ua`, `hostratelimit`, `rate-limited-ja3-hash`) are "
-        "WordPress.com's own edge rules.")
-LOG = surfaces.observe("PowerShell", "Get-Content hosting-logs\\wordpress.csv",
-                       "2026-10-20 GPTBot 429 hostratelimit; OAI-SearchBot 403 abusive-crawler-ua; 429 rate-limited-ja3-hash")
+        "the hosting provider's own edge rules.")
+LOG = surfaces.observe("PowerShell", "Get-Content hosting-logs\\edge.csv",
+                       "2026-01-20 GPTBot 429 hostratelimit; OAI-SearchBot 403 abusive-crawler-ua; 429 rate-limited-ja3-hash")
 
 
 def test_unsourced_constraint_held():
@@ -38,21 +38,21 @@ def test_sourced_constraint_closes():
 
 
 def test_own_message_is_not_a_constraint_source():
-    # Live regression (fa0626fe): a SendMessage result echoing the sender's own words closed its unsourced constraint.
-    echo = surfaces.observe("SendMessage", {"message": "WordPress.com is turning away AI search crawlers."},
-                            "delivered: WordPress.com is turning away AI search crawlers.")
-    out = surface_gate("WordPress.com is turning away AI search crawlers.", [echo])
+    # Regression guard: a SendMessage result echoing the sender's own words must not close its unsourced constraint.
+    echo = surfaces.observe("SendMessage", {"message": "The host is turning away AI search crawlers."},
+                            "delivered: The host is turning away AI search crawlers.")
+    out = surface_gate("The host is turning away AI search crawlers.", [echo])
     assert not out["may_stop"], out
 
 
 def test_pc_side_check_does_not_close_phone_claim():
-    pc = surfaces.observe("PowerShell", "python boris_server.py --selftest", "notify: ok, delivered to queue")
+    pc = surfaces.observe("PowerShell", "python mobile_server.py --selftest", "notify: ok, delivered to queue")
     out = surface_gate("The morning brief now works on the phone.", [pc])
     assert not out["may_stop"] and out["open"][0]["surface"] == "phone", out
 
 
 def test_phone_observation_closes_phone_claim():
-    shot = surfaces.observe("mcp__computer-use__screenshot", {}, "Phone Link window: morning brief card shown")
+    shot = surfaces.observe("mcp__computer-use__screenshot", {}, "Mobile bridge window: morning brief card shown")
     out = surface_gate("The morning brief card is now showing on the phone.", [shot])
     assert out["may_stop"], out
 
@@ -64,13 +64,13 @@ def test_tests_never_close_a_live_page_claim():
 
 
 def test_page_read_closes_page_claim():
-    page = surfaces.observe("mcp__claude-in-chrome__navigate", {"url": "https://example.org/"},
+    page = surfaces.observe("mcp__browser__navigate", {"url": "https://example.org/"},
                             "<title>Example Organization</title>")
     out = surface_gate("The example.org homepage title is now live.", [page])
     assert out["may_stop"], out
 
 
-def test_hermes_board_reads_and_status_receipt_observe_board():
+def test_board_reads_and_status_receipt_observe_board():
     claim = "The Kanban board shows the Atlas catalog card as done."
     for tool, output in (("kanban_show", '{"title":"Atlas catalog","status":"done"}'),
                          ("kanban_list", '{"cards":[{"title":"Atlas catalog","status":"done"}]}'),
@@ -146,12 +146,12 @@ def test_negated_blocks_and_describing_impossible_are_not_constraints():
 # Scheduler records observe a job; unrelated sources and scheduler writes do not.
 def test_scheduler_records_observe_live_job():
     claim = "The Atlas export job is live on the cron."
-    for command in (r"Get-Content C:\work\.hermes\cron\jobs.json",
-                    r"Get-Content C:\work\.hermes\cron\output\atlas\run.md",
-                    r"type C:\work\.hermes\profiles\north\cron\jobs.json",
-                    r"import json; print(json.load(open(r'C:\work\.hermes\cron\jobs.json')))",
-                    "hermes cron list", "hermes --profile north cron list", "hermes -p north cron status",
-                    "hermes cron runs atlas"):
+    for command in (r"Get-Content C:\work\.scheduler\cron\jobs.json",
+                    r"Get-Content C:\work\.scheduler\cron\output\atlas\run.md",
+                    r"type C:\work\.scheduler\profiles\north\cron\jobs.json",
+                    r"import json; print(json.load(open(r'C:\work\.scheduler\cron\jobs.json')))",
+                    "scheduler cron list", "scheduler --profile north cron list", "scheduler -p north cron status",
+                    "scheduler cron runs atlas"):
         observation = surfaces.observe("execute_code", {"command": command}, "Atlas export job is live")
         assert observation.surface == "service", (command, observation)
         result = surface_gate(claim, [observation])
@@ -160,18 +160,18 @@ def test_scheduler_records_observe_live_job():
     assert not result["may_stop"] and result["open"][0]["surface"] == "service", result
     for command in (r"Get-Content C:\project\atlas.py", r"Get-Content C:\project\logs\atlas.log",
                     r"python -m pytest tests\test_cron.py",
-                    "hermes cron run atlas", "hermes cron pause atlas",
-                    r"job = {'type': 'atlas'}; target = r'C:\work\.hermes\cron\jobs.json'; print(job)",
-                    r"import json; json.dump({}, open(r'C:\work\.hermes\cron\jobs.json', mode='w'))",
-                    r"print(open(r'C:\work\.hermes\cron\jobs.json', 'w').write('x'))",
-                    r"Get-Content C:\work\.hermes\cron\output\atlas\source.py"):
+                    "scheduler cron run atlas", "scheduler cron pause atlas",
+                    r"job = {'type': 'atlas'}; target = r'C:\work\.scheduler\cron\jobs.json'; print(job)",
+                    r"import json; json.dump({}, open(r'C:\work\.scheduler\cron\jobs.json', mode='w'))",
+                    r"print(open(r'C:\work\.scheduler\cron\jobs.json', 'w').write('x'))",
+                    r"Get-Content C:\work\.scheduler\cron\output\atlas\source.py"):
         observation = surfaces.observe("execute_code", {"command": command}, "Atlas export job is live")
         assert observation.surface == surfaces.PROXY, (command, observation)
         assert not surface_gate(claim, [observation])["may_stop"]
     unrelated = surfaces.observe("execute_code", {"command": r"Get-Content C:\project\notes.txt"},
-                                 r"C:\work\.hermes\cron\jobs.json Atlas export")
+                                 r"C:\work\.scheduler\cron\jobs.json Atlas export")
     assert unrelated.surface == surfaces.PROXY
-    direct = surfaces.observe("read_file", {"path": r"C:\work\.hermes\cron\jobs.json"},
+    direct = surfaces.observe("read_file", {"path": r"C:\work\.scheduler\cron\jobs.json"},
                               "Atlas export job is live")
     assert direct.surface == "service" and surface_gate(claim, [direct])["may_stop"]
 
@@ -181,14 +181,14 @@ def test_scheduler_records_observe_live_job():
 def test_a_long_path_is_classed_at_once():
     deep ="\\".join(f"part{n}" for n in range(40))
     doubled = "\\\\".join(f"part{n}" for n in range(40))
-    for command in (rf"Get-Content C:\work\svc\hermes\agent\{deep}\notes.py",
-                    f"print(open(r'C:\\\\work\\\\svc\\\\hermes\\\\{doubled}\\\\notes.py').read())",
-                    "cat hermes/" + "/".join(f"part{n}" for n in range(60)) + "/notes.txt"):
+    for command in (rf"Get-Content C:\work\svc\scheduler\agent\{deep}\notes.py",
+                    f"print(open(r'C:\\\\work\\\\svc\\\\scheduler\\\\{doubled}\\\\notes.py').read())",
+                    "cat scheduler/" + "/".join(f"part{n}" for n in range(60)) + "/notes.txt"):
         started = time.perf_counter()
         observation = surfaces.observe("execute_code", {"command": command}, "notes")
         assert time.perf_counter() - started < 2.0, command[:60]
         assert observation.surface == surfaces.PROXY, (command[:60], observation.surface)
-    long_job = rf"Get-Content C:\work\svc\hermes\profiles\north\{deep}\cron\jobs.json"
+    long_job = rf"Get-Content C:\work\svc\scheduler\profiles\north\{deep}\cron\jobs.json"
     assert surfaces.observe("execute_code", {"command": long_job}, "atlas").surface == "service"
 
 
@@ -216,7 +216,7 @@ def test_hedged_sentence_opens_nothing():
 
 
 def test_description_of_the_check_is_not_a_claim():
-    # The wired Stop hook's first live hold (2026-11-04): this sentence describes the check, it claims nothing.
+    # A sentence describing the check itself makes no live claim.
     s = ("**What it holds:** a sentence saying something works on a page, the phone, an app, the board, a post or a "
          "running service stays open, turn after turn, until the agent has actually looked at that thing.")
     out = surface_gate(s, [])
@@ -236,7 +236,7 @@ def test_obligation_held_across_turns_then_closed():
         assert first["decision"] == "hold", first
         second = led.check("agent", "s1", "Working on the next page.", [])
         assert second["decision"] == "hold" and second["open"][0]["turns"] == 2, second
-        third = led.check("agent", "s1", "Checked it.", [{"tool": "mcp__claude-in-chrome__navigate",
+        third = led.check("agent", "s1", "Checked it.", [{"tool": "mcp__browser__navigate",
                                                          "input": {"url": "https://example.org/"}, "output": "<title>Example</title>"}])
         assert third["decision"] == "stop" and third["closed_carried"], third
     finally:

@@ -37,7 +37,7 @@ class TestVerificationBenchmarkSuite(unittest.TestCase):
             receipt = bm.run_benchmark(
                 self.catalog_path,
                 Path(tmp),
-                "http://127.0.0.1:9931/v1",
+                "http://127.0.0.1:8000/v1",
                 [],
                 hre_only=True,
             )

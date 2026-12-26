@@ -30,11 +30,11 @@ def _request():
                             "facts": ["credits_expire_at_reset"]},
                 "reinforcement": {"actions": ["deontic", "defeasible"],
                                   "episodes": [
-                                      {"source": "astra_d1", "context": "default",
+                                      {"source": "ep_d1", "context": "default",
                                        "action": "deontic", "reward": 5},
-                                      {"source": "astra_d2", "context": "default",
+                                      {"source": "ep_d2", "context": "default",
                                        "action": "defeasible", "reward": 1},
-                                      {"source": "astra_d3", "context": "default",
+                                      {"source": "ep_d3", "context": "default",
                                        "action": "deontic", "reward": 4}]}}}
 
 
@@ -47,7 +47,6 @@ def test_learned_reorder_still_delivers_derived_norm():
     deon = (out["results"].get("deontic") or {}).get("value", {})
     assert deon.get("status") == {"bank_credits_for_later_use": "FORBIDDEN"}, deon.get("status")
     assert len(deon.get("active_norms") or []) == 1
-    return {"deontic_status": deon.get("status")}
 
 
 def test_starved_pass_is_repaired_not_silent():
@@ -59,7 +58,6 @@ def test_starved_pass_is_repaired_not_silent():
         assert debt.get("repair") == "reexecuted_with_derived_facts", debt
         assert "banking_not_permitted" in (debt.get("injected_facts") or []), debt
     assert rows["defeasible"]["status"] == "executed"
-    return {"composition_debt": debt}
 
 
 def seq_reorder_put_deontic_first(out):
@@ -77,7 +75,6 @@ def test_starved_first_pass_stays_visible_in_receipt():
                "banking_not_permitted" in (note.get("injected_facts") or [])
                for note in notes), notes
     assert deon.get("status") == {"bank_credits_for_later_use": "FORBIDDEN"}
-    return {"composition_notes": len(notes)}
 
 
 TESTS = [

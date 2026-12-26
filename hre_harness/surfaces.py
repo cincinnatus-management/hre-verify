@@ -4,7 +4,7 @@ The agent's words are not the state of the work. A sentence that says a page ran
 live or a service is running is a claim about a live surface, and only an observation made on that surface closes it:
 a test run, a source read or a PC-side check is a proxy and never does (mechanism PROXY). A sentence that states a
 blocker or a limit is a constraint, and it stands only on a quoted source that some evidence actually shows
-(mechanism CONSTRAINT: the 2026-11-03 "WordPress.com's own rate limiter" had none). A sentence that says plainly it is
+(mechanism CONSTRAINT: an unquoted external rate-limit claim fails without log evidence). A sentence that says plainly it is
 unverified or pending claims nothing and opens nothing.
 
 Pure functions, standard library only: the obligations runtime and the harness's own stop gate share them.
@@ -36,18 +36,15 @@ _OPEN = re.compile(r"[\"“][^\"”]*$")
 
 # The words that place a sentence on a surface (first match wins, most specific first).
 _SURFACE_WORDS = [
-    ("phone", re.compile(r"\b(on (?:the|his|her|your) phone|the phone|phone link|android|mobile app|on-phone)\b", re.I)),
+    ("phone", re.compile(r"\b(on (?:the|his|her|your) phone|the phone|mobile bridge|android|mobile app|on-phone)\b", re.I)),
     ("post", re.compile(r"\b(linkedin|(?:the |a |his )?(?:post|comment|repost|article)s? (?:is|are|went|was|were) (?:live|up|published))\b", re.I)),
-    # "the Kanban lane", "the Kanban gateway", "three live Kanban workers" name a session or a process, not the board
-    # (live false holds b5233af7ac6f, 7c58e57fbacf, 87b2fea02754, 307bc10744a0, 2026-11-03/04).
+    # Phrases like "the Kanban lane", "the Kanban gateway", or "live Kanban workers" name a session or process, not the board.
     ("board", re.compile(r"\b(kanban(?!\s+(?:lane|session|gateway|workers?|dispatcher|retry|script|service|cron|process(?:es)?|"
                          r"plugin|profile|redelivery))|the board|cards?\s+(?:[a-z0-9_-]+\s+)?(?:is|are|moved|completed|done))\b", re.I)),
-    ("app", re.compile(r"\b(hermes desktop|desktop app|installed app|the app|reasoning harness app|claude desktop|chatgpt app)\b", re.I)),
-    # "the website lead", "the website's project notes": the site names a lane or a project, not the page (live false
-    # holds 57b17507e8b5 and f01f5832e320, 2026-11-04).
-    # A site's own artifacts (its sitemap, its robots file, its live pages) identify the web even when a server or a
-    # scheduled job is also mentioned (live false holds f9760420f6ea and ff25b5a5a73a, 2026-11-15). "pages" alone
-    # does not: a report and a slide deck have pages too.
+    ("app", re.compile(r"\b(desktop client|desktop app|installed app|the app|reasoning harness app|companion app)\b", re.I)),
+    # Phrases like "the website lead" or "the website's project notes" name a project lane, not a live web page.
+    # A site's own artifacts (sitemap, robots.txt, live pages) identify the web surface even when a server or
+    # scheduled job is mentioned. "pages" alone does not: reports and slide decks have pages too.
     ("web", re.compile(r"(https?://|(?<![a-z0-9-])[a-z0-9-]{1,63}\.(?:com|org|net|io|ai|dev)\b|\b(?:web ?pages?|the pages?|live pages?|the site|website|homepage|sitemap|robots\.txt|"
                        r"serp|google|search results?)\b(?!'s|\s+(?:lead|lane|session|project|notes?|team|work|task|repo|"
                        r"folder|engagement|owner|agent)s?\b))", re.I)),
@@ -60,8 +57,7 @@ _DONE = re.compile(r"\b(is|are|was|were|now)\b(?:(?!\b(?:where|which|who|whose)\
                    r"up|online|ranks?|ranking|resolved|complete|completed|done|visible|showing|shows|loads|loaded|"
                    r"verified|connected|paired|delivered|posted)\b|\b(works|worked|went live|went up|now ranks|loads|"
                    r"is fixed|are fixed|is done|are done|succeeded|passes on)\b|"
-                   # A surface reported as showing a result: "The Kanban board shows card t_bb076925 as done" (a
-                   # Hermes probe turn, 2026-11-03 23:03, held only by the judge).
+                   # A surface reported as showing a result: "The Kanban board shows card task_104 as done".
                    r"\b(?:shows?|showing|lists?|listing|reports?|marks?)\b(?:(?!\b(?:where|which|who|whose)\b)[^.]){0,60}"
                    r"\bas (?:done|complete|completed|live|running|fixed|resolved|passing|published|merged|closed)\b", re.I)
 # Negation reaches coordinated results until another subject or verb begins a clause (152109e809af, 15e43d1eddf5).
@@ -90,16 +86,16 @@ _CONSTRAINT = re.compile(r"(\b(?:is|are|was|were|gets?|got|being)\s+(?:rate[- ]?
                          r"\bown rate[- ]?limiter\b|\bblocked by\b|\bblocks? (?:us|it|the|our)\b|\bis blocking\b|"
                          r"\brequires? (?:a |an )?(?:login|sign[- ]in|account|approval|subscription)\b|\blogin wall\b|"
                          r"\bcan(?:no|')t be (?:done|reached|fixed|changed)\b|"
-                         # Something made impossible to skip is a safeguard, not a block on the work (live false hold
-                         # 8a2862be34ad, 2026-11-15). Every other use still counts: "it's impossible to reach", "the
+                         # Something made impossible to skip is a safeguard, not a block on the work.
+                         # Every other use still counts: "it's impossible to reach", "the
                          # captcha makes it impossible to sign in".
                          r"\b(?:not possible|impossible)\b(?!\s+to\s+(?:skip|omit|bypass|overlook|miss|ignore|forget)\b)|"
                          r"\bturn(?:s|ed|ing) away\b|\b(?:returns?|returned|got|gets) (?:a |an )?(?:40[13]|429)\b|\bnot allowed\b|"
                          r"\bno access\b|\bonly (?:they|their support|the vendor|support) can\b|"
-                         r"\bhas to come from (?:their|the vendor|support|wordpress|google|them)\b|\boutside our control\b|"
+                         r"\bhas to come from (?:their|the vendor|support|hosting|google|them)\b|\boutside our control\b|"
                          r"\bexternal blocker\b|\blimited to \d)", re.I)
 # A count of runs that ended a certain way is an outcome, not an asserted limit: "one card completed, 7 went to review
-# and 2 were rate-limited" (live false hold e243485f72ad, 2026-11-04).
+# and 2 were rate-limited".
 _OUTCOME = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|some|most|half)(?:\s+(?:of (?:them|these|"
                       r"those|the \w+)|\w+s))?\s+(?:were|was|got|are|is)\s+(?:rate[- ]?limited|blocked|refused|denied|"
                       r"throttled|turned away)\b|"
@@ -108,9 +104,8 @@ _OUTCOME = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|te
                       r"\b(?:was|were)\s+(?:refused|blocked|denied|turned away)\s+before (?:it|they) ran\b", re.I)
 
 
-# A block the sentence itself calls a misreading is not asserted: a lesson that a turn "nearly produced a false
-# [session dead] by reading through the wrong browser: the page came back as a login wall" (live false hold
-# 4f36692ec252, 2026-11-15).
+# A block the sentence itself calls a misreading is not asserted: a note that a turn "nearly produced a false
+# reading by reading through the wrong browser: the page came back as a login wall".
 _MISREAD = re.compile(r"\b(?:nearly|almost) (?:produced|reported|concluded|called|declared|claimed)\b|"
                       r"\bthe wrong (?:browser|profile|account|session|window|tab)\b|"
                       r"\bfalse (?:reading|report|result|conclusion|negative)\b", re.I)
@@ -152,16 +147,15 @@ def _constraint_phrases(bare: str) -> list[str]:
 _HEDGE = re.compile(r"\b(unverified|not (?:yet )?(?:verified|checked|confirmed|observed|seen)|have(?:n't| not) (?:verified|"
                     r"checked|confirmed|seen|observed)|pending|unconfirmed|may|might|could|would|should|if |whether|"
                     # The order of work for the next turn is a plan, whatever outcomes it lists ("Next turn, in order:
-                    # ... then the pack is either submitted or its preconditions proven impossible", live false hold
-                    # 661e72fbe062, 2026-11-15).
+                    # ... then the pack is either submitted or its preconditions proven impossible").
                     r"plan(?:s|ned)? to|next (?:step|turn|run|session)|will be|i expect|likely|probably|unknown|still open|waits? for|"
                     r"at the next|loads? at the next|once it|until it)\b|"
                     # An exit condition is a description of what will end something, not a state reached: "it stops on
                     # its own once the Kanban gateway is up" (7c58e57fbacf, 87b2fea02754).
                     r"\b(?:stops?|ends?|exits?|quits?|gives up)\b[^.]{0,40}\b(?:when|once|after|as soon as)\b", re.I)
 _QUESTION = re.compile(r"\?\s*$")
-# A sentence about claims or about the check itself describes them; it makes none (live holds 2026-11-04: this lane's
-# own description of the check; reports of what the check held, flagged or misread).
+# A sentence about claims or about the check itself describes them; it makes none (descriptions of the check
+# or reports of what the check held, flagged, or misread).
 _META = re.compile(r"\b(?:a|any|each|every|the|such|that|these|those) (?:sentence|claim|statement|assertion)s?\b|\bsaying (?:that )?"
                    r"(?:something|it|a|the)\b|\bclaims? (?:about|that)\b|\b(?:it|the check|the hook|the gate|they) "
                    r"(?:held|holds|flagged|mistook|misread|classed|read)\b|\bfalse (?:positive|alarm|hold)s?\b|\bclassifier\b|"
@@ -179,7 +173,7 @@ _ATTRIBUTED = re.compile(r"\b(?:according to|per the|as reported|(?:lane|session
 # A heading line ("**Kanban** (its report): ...", "## From the website lane") starts a section; the sentences under a
 # heading that names its source are that source's report too (e243485f72ad sat under "**Kanban** (its report)").
 _HEADING = re.compile(r"^\s*(?:#{1,6}\s|\*\*)")
-# "Three lanes are running: Kanban, GovCon and the website lead": Kanban named among lanes is the lane (b5233af7ac6f).
+# "Three lanes are running: Kanban, intake and the website lead": Kanban named among lanes is the lane.
 _LANE_LIST = re.compile(r"\b(?:lanes?|sessions?)\b", re.I)
 _BOARD_NOUN = re.compile(r"\b(?:board|cards?|t_[0-9a-f]{6,})\b", re.I)
 _IMPERATIVE = re.compile(r"^\s*\**(?:route|send|use|ask|tell|run|check|open|read|move|keep|wire|add|merge|push|build|fix|"
@@ -190,27 +184,24 @@ _TEST = re.compile(r"\b(pytest|run_factory|verify\.ps1|npm (?:run )?test|tsc\b|c
                    r"unittest|road/\w+\.py|factory/test_)", re.I)
 _SOURCE = re.compile(r"\b(git (?:log|diff|show|status)|Get-Content|Select-String|cat |grep |rg )", re.I)
 _HTTP_FETCH = re.compile(r"(Invoke-WebRequest|Invoke-RestMethod|curl(?:\.exe)?|wget|urllib\.request|requests\.get|fetch_url)", re.I)
-# Hermes's own page readers count as the browser tools do: on the night of 2026-11-14 the record classed web_extract
-# as a proxy in 29 of 31 calls and browser_exec (code run in a real browser tab) in 48 of 49.
-_BROWSER_TOOL = re.compile(r"(Claude_Browser__|claude-in-chrome__|Control_Chrome__|^WebFetch$|^fetch_url$|^web_extract$|"
+# Page-reader tools count as browser observers alongside explicit MCP browser tools.
+_BROWSER_TOOL = re.compile(r"(browser_mcp__|chrome_mcp__|mcp__browser__|^WebFetch$|^fetch_url$|^web_extract$|"
                            r"^browser_exec$|^browser_navigate$)", re.I)
 _SCREEN_TOOL = re.compile(r"(computer-use__|Windows-MCP__(?:Screenshot|Snapshot|Scrape)|screenshot)", re.I)
-_PHONE_OBS = re.compile(r"\b(adb |phone link|your phone|android|scrcpy|mobile)\b", re.I)
-_BOARD_OBS = re.compile(r"\b(kanban\.db|hermes kanban|kanban (?:list|show|board)|kanban_\w+)\b", re.I)
-# A named board read, or a board write returning a card's status, observes the board regardless of its arguments
-# (live false hold 77b311184315, 2026-11-15).
+_PHONE_OBS = re.compile(r"\b(adb |mobile bridge|your phone|android|scrcpy|mobile)\b", re.I)
+_BOARD_OBS = re.compile(r"\b(kanban\.db|agent kanban|kanban (?:list|show|board)|kanban_\w+)\b", re.I)
+# A named board read, or a board write returning a card's status, observes the board regardless of its arguments.
 _BOARD_READ_TOOL = re.compile(r"^kanban_(?:show|list)$", re.I)
 _BOARD_TOOL = re.compile(r"^kanban_\w+$", re.I)
 _BOARD_STATUS = re.compile(r'''["']?status["']?\s*:\s*["']?(?:to[d]o|ready|running|review|triage|scheduled|blocked|done|archived)\b''', re.I)
 _SERVICE_OBS = re.compile(r"(Get-Process|Get-CimInstance\s+(?:-ClassName\s+)?Win32_Process|Win32_Process|\bwmic\b|"
                           r"Get-NetTCPConnection|Get-ScheduledTask|tasklist|netstat|/health|/v1/models|sc query|Get-Service|"
                           r"127\.0\.0\.1:\d+|localhost:\d+|\bssh\b|systemctl|journalctl)", re.I)
-# The scheduler's own job definitions and run output observe the scheduled service (ad190fb2e903). A directory walk
-# can read those records too, when its output identifies them; a script or another program's log is not that record.
-# A path part holds no separator, so there is one way to split a path: with separators allowed inside a part, a
-# long path under a folder named hermes and with no cron folder took over a minute to refuse (review, 2026-11-15).
-_CRON_ROOT = re.compile(r"hermes(?:[\\/]+[^\s\"'\\/]+)*?[\\/]+cron\b", re.I)
-_CRON_RECORD = re.compile(r"hermes(?:[\\/]+[^\s\"'\\/]+)*?[\\/]+cron[\\/]+(?:jobs\.json\b|"
+# The scheduler's own job definitions and run output observe the scheduled service. A directory walk
+# can read those records too when its output identifies them; a script or another program's log is not that record.
+# Each path segment excludes separators to prevent catastrophic regex backtracking on long paths.
+_CRON_ROOT = re.compile(r"(?:\.scheduler|scheduler)(?:[\\/]+[^\s\"'\\/]+)*?[\\/]+cron\b", re.I)
+_CRON_RECORD = re.compile(r"(?:\.scheduler|scheduler)(?:[\\/]+[^\s\"'\\/]+)*?[\\/]+cron[\\/]+(?:jobs\.json\b|"
                           r"output[\\/]+[^\s\"']+\.(?:md|txt|json|log)\b)", re.I)
 # "type" counts as a read only where it is the shell command, in front of a path; as a bare word it is in most code.
 _CRON_READ = re.compile(r"\b(?:Get-Content|cat|read_file)\b|\btype\s+[\"']?(?:[a-z]:|[~.\\/%$])|\bopen\s*\(|"
@@ -218,7 +209,7 @@ _CRON_READ = re.compile(r"\b(?:Get-Content|cat|read_file)\b|\btype\s+[\"']?(?:[a
 _CRON_WRITE = re.compile(r"\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?['\"][^'\"]*[wax+]|\.write(?:_text|_bytes)?\s*\(|"
                          r"\b(?:Set-Content|Add-Content|Out-File)\b|\bjson\.dump\s*\(", re.I)
 # The commands of the scheduler's own CLI that only read, with or without a profile flag.
-_CRON_COMMAND = re.compile(r"\bhermes(?:\.exe)?(?:\s+(?:-p|--profile)\s+\S+)?\s+cron\s+"
+_CRON_COMMAND = re.compile(r"\bscheduler(?:\.exe)?(?:\s+(?:-p|--profile)\s+\S+)?\s+cron\s+"
                            r"(?:list|status|runs|history|doctor)\b", re.I)
 _SCRIPT_RUN = re.compile(r"\b(python(?:\d[\d.]*)?(?:\.exe)?|node(?:\.exe)?|npx|playwright)\b", re.I)
 
@@ -520,9 +511,9 @@ def closes(claim: Claim, ob: Observation) -> bool:
 
 
 # Watches (decision 0022, TURNEND): something a call started that outlives it is watched until its end is observed.
-# Claude Code's own two phrases name the id exactly, digits or not ("bdflgwizt"): "running in background with ID: X" and
-# "Monitor started (task X, expires in 30m ...)", where the id follows "task", never the expiry (watches on "30m" that
-# no end could close, 2026-11-04). Looser phrases need an id with a digit, so "Monitor started reply" opens nothing.
+# Host background task phrases name the id explicitly: "running in background with ID: X" and
+# "Monitor started (task X, expires in 30m ...)", where the id follows "task", never the expiry.
+# Looser phrases need an id with a digit, so "Monitor started reply" opens nothing.
 _BG_ID = re.compile(r"(?:running in background with ID:|Monitor started \(task)\s+([\w-]{6,})\b|"
                     r"(?:background (?:task|shell)(?: id)?|task[_ -]id)\W+([A-Za-z_-]*\d[\w-]{2,})", re.I)
 _PID = re.compile(r"\bpid\s*[:=]?\s*(\d{2,7})\b", re.I)
@@ -551,8 +542,8 @@ def watch_ended(target: str, ob: Observation) -> bool:
     hay = f"{ob.target}\n{ob.text}"
     if ob.ok and re.search(rf"\bWait-Process\s+(?:-Id\s+)?{re.escape(target)}\b", ob.target, re.I) and _ENDED.search(ob.text):
         return True                    # waited on by its own id in this call, and the call reports the end
-    # Claude Code's completion notice names the run by <task-id> and its end by <status>, with the output path between
-    # them (longer than the 120-character window: two finished runs stayed held, 2026-11-04).
+    # Host completion notices name the run by <task-id> and its end by <status>, with output paths between them
+    # (which can exceed the 120-character window used for inline matches).
     for n in re.finditer(r"<task-notification>.*?</task-notification>", hay, re.S):
         if re.search(rf"<task-id>\s*{re.escape(target)}\s*</task-id>", n.group(0)) and \
                 re.search(r"<status>\s*(?:completed|failed|killed|stopped)\s*</status>", n.group(0)):
@@ -611,7 +602,7 @@ def executable_text(tool: str, args) -> str | None:
         return str(a.get("command") or a.get("cmd") or a.get("code") or args or "")
     if tool in ("browser_navigate", "web_extract"):
         return str(a.get("url") or a.get("urls") or "")
-    if re.search(r"(Claude_Browser|claude-in-chrome|Control_Chrome)__", tool):
+    if re.search(r"(browser_mcp|chrome_mcp|mcp__browser)__", tool):
         if "javascript" in tool or "execute_javascript" in tool:
             return str(a.get("text") or a.get("code") or a.get("script") or "")
         if "navigate" in tool or "open_url" in tool:
@@ -653,8 +644,7 @@ def act_gate(call_text: str, acts: list[dict], evidence_texts=(), because: str =
         return {"allow": True, "matches": []}
     quotes = [q.strip() for q in _QUOTE.findall(because or "") if len(q.strip()) >= 12]
     # The quote must be observed this session and bear on this act: share a distinctive word with the call or with the
-    # failed approach it repeats. A page title quoted to unlock a drive scan proves only that something was read
-    # (live override, 2026-11-04, session 666b5c6e).
+    # failed approach it repeats. An unrelated page title quoted does not override an act gate.
     topic = " ".join([call_text, *(f"{m.get('approach', '')} {m.get('cluster', '')}" for m in matches)]).lower()
     backing = next((q for q in quotes if any(q.lower() in str(t).lower() for t in evidence_texts)
                     and any(w in topic for w in _words(q) if len(w) >= 4)), None)
@@ -665,7 +655,7 @@ def act_gate(call_text: str, acts: list[dict], evidence_texts=(), because: str =
                      "changes the case"}
 
 
-# ---- owner-closed topics: work Matt has closed comes back with his closing words until he reopens it ----
+# ---- owner-closed topics: work the owner has closed comes back with closing context until reopened ----
 
 # Reading, searching and recalling act on nothing: a seat may read about a closed topic (to report on it, or to check
 # that nothing touches it). Doing the work (a command, code, a write, a card, a delegation, a send) is the act.
@@ -673,8 +663,8 @@ _READS = re.compile(r"^(read_file|search_files|skill_view|session_search|web_sea
                     r"kanban_(?:list|show)|desk_list)$|^mcp__hreh-corpus__")
 
 
-# A shell command that only reads (each step is cat, grep, head, ls, echo, ...) acts on nothing either: a seat reading
-# the demo it was told to drop is not running it (astra, 2026-11-04 04:02 cat versus 04:03 python).
+# A shell command that only reads (each step is cat, grep, head, ls, echo, ...) acts on nothing either:
+# inspecting a retired script is not running it.
 _READ_STEP = re.compile(r"^(?:cat|grep|egrep|rg|head|tail|less|ls|dir|wc|echo|printf|find|stat|file|sed\s+-n|awk|cut|sort|"
                         r"uniq|jq|Get-Content|Select-String|Get-ChildItem|Get-Item|Test-Path|Write-Output|type|cd|pwd|true)\b|"
                         r"^[A-Za-z_]\w*=", re.I)

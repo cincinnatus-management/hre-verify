@@ -3,21 +3,17 @@ Derived from the engine's own operator signatures (default_registry): a
 family is UNSATISFIABLE-BY-CONSTRUCTION when a REQUIRED parameter is
 numeric-binding and the text supplies neither digits nor degree hedges.
 Hedge words keep fuzzy satisfiable via the documented hedge->degree
-convention (owner spec: "Terms like 'mostly' and 'somewhat' are part of
-the logic") - a documented translation convention, not invented evidence;
-bare invention is what grounding correctly strips (v9/v10 evidence,
-card t_bb076925 atts 1287/1288 + v9_verdict.json b56fc0d3381fa6b9).
+convention (terms like "mostly" and "somewhat" are part of the logic) -
+a documented translation convention, not invented evidence; bare invention
+is stripped during grounding.
 """
 import re
 
 DIGIT = re.compile(r"\d")
 
-# v15: the abduction shape contract (the 47248 failure class, card t_bb076925).
-# v14 measured the delivery point is decisive: the same rejection delivered by
-# the operators (execution loop) cycled 3 repair turns without conversion, while
-# validation-loop structural rejections ("Structural pre-check:") convert in 1-2
-# turns (v13: 6/7). Single-source the text here so the operator-level guard and
-# the pre-validation gate say exactly the same thing.
+# Abduction shape contract: delivering structural pre-check rejections before
+# execution converges faster than late operator errors. Single-source the text
+# here so the operator-level guard and pre-validation gate match exactly.
 ABDUCTION_OBS_MSG = (
     'observations as a list must contain only observation NAMES (plain '
     'strings): likelihoods belong beside each hypothesis, not inside the '

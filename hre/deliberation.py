@@ -278,10 +278,9 @@ class DeonticStore:
         # for a list/dict - so a mistyped condition silently deactivated the norm and the
         # caller received active_norms [] with no error. Same class for a falsy "" unless,
         # which evaluate() would treat as absent.
-        # when=None is rejected too: the replay path (loop.py Claim(**body) sites) can
-        # pass when=None explicitly and evaluate() then drops the norm as inapplicable
-        # (GLM finding 2026-10-30: an unconditional owner instruction silently loses its
-        # obligation on session reload). Only "unless" may be None.
+        # when=None is rejected too: replay paths can pass when=None explicitly,
+        # and evaluate() would then drop an unconditional obligation on reload.
+        # Only "unless" may be None.
         for label, value in (("when", when), ("unless", unless)):
             if label == "when" and value is None:
                 raise ValueError(

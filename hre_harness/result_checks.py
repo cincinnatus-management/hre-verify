@@ -143,8 +143,8 @@ def validate(doc, cwd: str) -> tuple[str, list[dict]]:
                 return f'{where}.{field} must be non-empty text', []
             target = resolve(cwd, raw)
             if not _allowed(cwd, target):
-                # One check on a share or outside the profile is not checked; the file's other checks still run
-                # (live 2026-11-25: a whole result was refused, and the agent's only answer was to rewrite the file).
+                # One check on a share or outside the profile is skipped; the file's other checks still run
+                # instead of rejecting the entire result file.
                 field = 'path' if 'path' in KINDS[kind] else 'repo'
                 item['refused'] = f'{field} is outside the working folder and the user profile (not checked here)'
             item['target'] = target
@@ -183,7 +183,7 @@ def label(check: dict) -> str:
 
 def git_exe() -> str:
     """The real git.exe. Git for Windows' cmd\\git.exe is a launcher: killing it at a time limit leaves the real git
-    holding the output pipes, and the wait for them has no limit (independent review, 2026-11-12)."""
+    holding the output pipes, and the wait for them has no limit."""
     import shutil
     found = shutil.which('git') or 'git'
     if os.path.normcase(found).endswith(os.path.normcase(os.path.join('cmd', 'git.exe'))):
@@ -315,8 +315,8 @@ def _run_check(check: dict, turn_start: float | None, limit: float) -> tuple[str
 
 # --- order_verify: the session's own work order -----------------------------------------------------------------------
 # A work order (~\.hreh\outcomes\_orders\<cluster>\<system>--<item>.md) is done when
-# `outcome_watch.py --verify <system> <item>` prints VERIFY PASS. That verify takes 10-50 s (it re-checks the whole
-# system, measured 2026-11-25: sops 11.6 s, hre 49 s), longer than any stop may wait, so it runs in a hidden runner of
+# `outcome_watch.py --verify <system> <item>` prints VERIFY PASS. That verify can take 10-50 s (re-checking a full
+# subsystem), longer than any stop may wait, so it runs in a hidden runner of
 # its own that writes its result to ~\.hreh\order-verify\<key>.slot<N>.json. A stop uses the newest run that started
 # after the turn's last change (anything but a read, or the verify itself); with none, a hold stop starts one and waits
 # for it up to ORDER_WAIT, and a run still going at the deadline holds as "still running" (the agent runs the verify
@@ -359,8 +359,7 @@ def order_command(system: str, item: str) -> list[str]:
 def order_hint(check: dict) -> str:
     """The verify as the agent can run it itself (with the outcomes folder the check names, when it is not the
     default one)."""
-    # forward slashes and no quotes (these paths hold no spaces): the same line runs in PowerShell and in the bash a
-    # Hermes terminal uses (live 2026-11-25 22:58: the PowerShell form failed in Hermes's bash twice)
+    # forward slashes and no quotes (these paths hold no spaces) so the same line runs in PowerShell and POSIX shells.
     argv = [a.replace('\\', '/') for a in order_command(check['system'], check['item'])]
     cmd = ' '.join(argv)
     target = check.get('target') or orders_home()
@@ -553,8 +552,7 @@ def _verify_only(command: str) -> bool:
     if not command or not VERIFY_RUN.search(command):
         return False
     # leading environment settings, PowerShell ($env:X='..';) or POSIX (export X='..'; / X='..' cmd / set X=..&&),
-    # as an agent sets OUTCOME_WATCH_OUTCOMES (a live Hermes agent 2026-11-25 22:59 wrote `export X='...'; python ...`,
-    # which counted as a change and restarted the verify at every stop)
+    # should not be treated as state-mutating commands that restart verification at every stop.
     value = r'(?:\'[^\']*\'|"[^"]*"|[^\s;&|]+)'
     rest = re.sub(r'^(?:\s*(?:\$[\w:]+\s*=\s*' + value + r'|export\s+\w+=' + value + r'|set\s+\w+=[^&;|]*)\s*(?:;|&&))+',
                   ' ', command.replace('2>&1', ' '))
@@ -567,7 +565,7 @@ def _verify_only(command: str) -> bool:
 
 
 def last_change_at(calls) -> float | None:
-    """When this turn last did anything but read: the newest call with a time ('at') that is not a read, a Hermes
+    """When this turn last did anything but read: the newest call with a time ('at') that is not a read, a session
     observation, or a run of the work order's verify itself."""
     newest = None
     for call in calls or []:
@@ -642,8 +640,8 @@ def _writes_result(text: str) -> bool:
 def wrote_result(calls, cwd) -> bool:
     """Whether this turn wrote `<cwd>\\.hre\\result.json`: an Edit/Write/MultiEdit of that file, or a shell command
     that both names a `.hre\\result.json` and writes (Set-Content, Out-File, a redirect, json.dump, ...). Naming it
-    alone is not writing it (live 2026-11-25 14:2x: a commit message that mentioned the file made another session's
-    stale result this turn's own). A file in a folder several sessions share is another session's statement unless
+    alone is not writing it (for example, a commit message mentioning the path must not claim another session's
+    stale result as this turn's own). A file in a folder several sessions share is another session's statement unless
     this turn wrote it."""
     if not isinstance(cwd, str) or not cwd:
         return False
@@ -723,14 +721,10 @@ def evaluate(cwd, turn_start, changed, total: float = TOTAL_LIMIT, per_check: fl
         section['unrelated'] += bool(item.get('unrelated'))
     section['failed_kinds'] = sorted({c['kind'] for c in section['checks'] if c['status'] == 'failed'})
     # The one hold of this section: a result this turn stated (wrote, in this turn) whose checks fail on the target is
-    # work not done (owner 2026-11-25, "account for work that is not done that produces tangible beneficial results").
-    # Not holding, only recorded: no result file (measured 2026-11-18..25: 52 such holds, and in every one read the
-    # agent's answer was to write .hre\result.json and change nothing else), a file that cannot be read (the answer
-    # was to rewrite the file), and a file another session or an earlier turn wrote (live 2026-11-25 12:36: a file
-    # in hermes-agent written by another session held this one).
+    # undone work that failed to produce verifiable results.
+    # Recorded without holding: absent result file, unreadable file, or a file written by another session or earlier turn.
     section['undeclared'] = bool(changed) and not section['declared']
-    # Stated in this turn: dated after the turn start, or written by this turn's own calls when its start is not known
-    # (live 2026-11-25 14:05: a turn with no readable start wrote a failing result and was let through).
+    # Stated in this turn: dated after the turn start, or written by this turn's own calls when its start is not known.
     stated_now = section['declared'] and (turn_start is not None or owned is True)
     section['would_hold'] = bool(stated_now and section['failed'] > 0)
     section['all_passed'] = bool(section['checks']) and section['passed'] == len(section['checks'])
@@ -821,8 +815,8 @@ def failure_key(result: dict) -> str:
     """The evidence rules' failure key extended with the result's failures (which checks, which error)."""
     from . import stop_evidence
     section = result.get('result') or {}
-    # Only what holds goes in the key: writing or rewording the result file never makes a fresh set of failures to
-    # hold again (live 2026-11-25 11:25/11:26: the same undone line held twice because the file was written between).
+    # Only what holds goes in the key: writing or rewording the result file never creates a fresh failure key
+    # to hold the same undone line twice.
     parts = {'evidence': stop_evidence.failure_key(result) if result.get('holding', result.get('failed')) else '',
              'result': {'failed': sorted(c.get('label', '') for c in section.get('checks') or []
                                          if c.get('status') == 'failed')} if section.get('would_hold') else {}}
@@ -865,10 +859,9 @@ def attach(result: dict, turn: dict, deadline: float | None = None, skip=None, a
     """Add the `result` section to an evidence result of a readable turn; would_hold also holds for it.
 
     `asked` False: the turn's host never asks its agents to state a result (NOTE reaches an agent through the Claude
-    Code hooks only), so the section counts what the turn changed and holds nothing, unless the turn wrote the file
-    itself (a Hermes agent given a work order states it the same way). Measured 2026-11-13 on the newest
-    turn of 113 Council sessions, with the seats' working folder as the plugin sends it: 22 held by an evidence rule,
-    26 more held only because no result file was written, and no result file anywhere.
+    host hooks only), so the section counts what the turn changed and holds nothing, unless the turn wrote the file
+    itself (for example, a worker agent explicitly executing a work order). When an agent was not prompted for a result
+    file, absence of the file is recorded without holding.
     `spawn` True (a stop that can be held): an order_verify check may start its verify and wait for it."""
     left = TOTAL_LIMIT if deadline is None else min(TOTAL_LIMIT, deadline - time.monotonic() - 0.2)
     cwd = turn.get('cwd')
@@ -988,7 +981,7 @@ class TurnMarks:
 
 def resume_bounded(cwd, timeout: float = 2.5) -> list[str]:
     """resume_lines in a hidden child process killed at `timeout`, so a slow page, share or git never holds a gate
-    thread (independent review, 2026-11-12). [] when it could not finish."""
+    thread. [] when it could not finish."""
     if not isinstance(cwd, str) or not os.path.isabs(cwd) or not _local(cwd) or not os.path.exists(result_path(cwd)):
         return []                        # no file: no child is started
     from . import stop_evidence

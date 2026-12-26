@@ -1,7 +1,7 @@
 """Proactive checks: the half that acts before the work, so the stop-time directions (stop_evidence.py and
 result_checks.py) rarely need to fire. Deterministic, standard library only; no model is called, no transcript is read.
 
-  feed_forward()   two fixed lines the gate returns at a Claude Code prompt: what the stop will check, so the agent
+  feed_forward()   two fixed lines the gate returns at an agent prompt: what the stop will check, so the agent
                    works to it from the start (the one-line schema of .hre\\result.json only on a session's first prompt)
   Failures         per session, in memory: the shell commands that failed (sent by the after path) and, on the before
                    path, one direction instead of running the same command again when nothing changed since
@@ -30,7 +30,7 @@ LINE_CAP = 200
 
 # --- 1. feed-forward ---------------------------------------------------------------------------------------------------
 
-# What holds a stop (2026-11-25): work the final message leaves undone, a change never looked at after it, a path or
+# What holds a stop: work the final message leaves undone, a change never looked at after it, a path or
 # commit that does not exist, and a result stated this turn whose checks fail. The result file is optional: its
 # absence holds nothing, so the line offers it as a way to have a change confirmed, not as a duty.
 CHECKED = "Stop holds only for undone work, unverified edits, or missing paths/commits."
@@ -82,10 +82,10 @@ def has_result_file(cwd) -> bool:
             and os.path.isfile(result_checks.result_path(cwd)))
 
 
-# Claude Code replaces what a hook adds to a prompt with a 2,000-character preview and a file path once the text
-# passes 10,000 characters (its hooks reference, read 2026-11-14), and it does not ask the agent to open the file. So
-# a turn-start answer for that host stays under this, the skill index included.
-CLAUDE_CONTEXT_LIMIT = 9500
+# Agent hosts may truncate hook prompt injections to a preview and file path once text exceeds
+# 10,000 characters without requiring the agent to open the file, so turn-start output stays under this cap.
+AGENT_CONTEXT_LIMIT = 9500
+CLAUDE_CONTEXT_LIMIT = AGENT_CONTEXT_LIMIT
 PROMPT_INDEX_LIMIT = 4500
 
 
@@ -118,11 +118,11 @@ class TurnStart:
             result = False, 'delegated subagent'
         elif body.get('session_metadata_known') is False:
             result = False, 'session metadata unavailable'
-        elif str(body.get('session_title') or '').startswith('Group: working-council'):
-            result = False, 'Council seat'
+        elif str(body.get('session_title') or '').startswith('Group:'):
+            result = False, 'group worker session'
         elif sender.startswith('owner:'):
             result = True, f'sender {sender}'
-        elif source in ('desktop', 'phonelink') or platform in ('desktop', 'phonelink'):
+        elif source in ('desktop', 'mobile') or platform in ('desktop', 'mobile'):
             result = True, f'source {source or platform}'
         else:
             result = False, f'source {source or "?"} platform {platform or "?"}'

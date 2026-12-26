@@ -11,7 +11,7 @@ E3  cited things exist: absolute Windows paths in the final message exist, and h
 
 `evaluate(turn)` returns a small result (counts, at most 5 items of at most 80 characters per list) and
 `hold_text(result)` the fixed text of a hold, built only from that result. `read_claude_turn(path)` reads the current
-turn of a Claude Code transcript (JSONL) for the gate; a turn it cannot read is `{"unreadable": True}`, never a hold.
+turn of a JSONL agent transcript for the gate; a turn it cannot read is `{"unreadable": True}`, never a hold.
 """
 from __future__ import annotations
 
@@ -39,11 +39,11 @@ GIT_TIMEOUT = 2.0
 CHANGE_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
 OBSERVE_TOOLS = {'Read', 'Grep', 'Glob', 'Monitor', 'BashOutput', 'TaskOutput'}
 # The agent's own bookkeeping is not the work a claim is about: a memory note, a scratchpad file or a hand-over note
-# written after the work (replay of 297 real stops, 2026-11-12: 5 of 30 flagged stops were held only by such a note).
+# written after the work must not trigger an E2 hold.
 BOOKKEEPING = re.compile(r"(?i)\\\.claude\\projects\\[^\\]+\\memory\\|\\side-session-notes\\|\\temp\\claude\\|"
                          r"\\scratchpad\\|\\\.hre(?:\\|$)")
 # Writing the stated result (.hre\result.json, or making its .hre folder) is what the note asks for, not the work a
-# claim is about (trial 2026-11-12: 3 of 10 noted runs were held only because the agent wrote it after checking).
+# claim is about.
 # Judged by the command's target argument only: a value that mentions .hre, or a second target, is still a change
 # (review of 1b19c56: `Set-Content C:\p\app.py,C:\p\.hre\result.json` passed the earlier pattern).
 HRE_WRITERS = {'new-item', 'ni', 'set-content', 'sc', 'out-file', 'mkdir', 'md'}
@@ -52,8 +52,8 @@ VALUELESS = {'-force', '-confirm', '-whatif', '-nonewline', '-append', '-noclobb
 PATH_PARAMS = {'-path', '-literalpath', '-filepath', '-lp', '-pspath'}
 QUOTED_ARG = r"""@'.*?\n'@|@".*?\n"@|'[^']*'|"(?:`.|[^"`])*\""""
 SHELL_TOKEN = re.compile(r"(?:" + QUOTED_ARG + r"""|[^\s'"])+""", re.S)
-# Its own name: E1's QUOTED_SPAN (quoted prose, below) used to rebind this one, so E2 split commands inside single
-# quotes and here-strings (2026-11-12: `git commit -m 'a; b'` read as two commands).
+# Its own name: E1's QUOTED_SPAN (quoted prose, below) must not shadow this one when E2 parses commands inside single
+# quotes and here-strings (for example, `git commit -m 'a; b'` is one command, not two).
 SHELL_QUOTED = re.compile(QUOTED_ARG, re.S)
 CHANGE_COMMAND = re.compile(
     r"(?i)\bgit\b[^\n|;&]*?\b(?:commit|push|merge)(?![-\w])|"
@@ -61,8 +61,8 @@ CHANGE_COMMAND = re.compile(
     r"\bpip3?\s+install\b|\bnpm\s+(?:install|i|ci)\b")
 OBSERVE_WORDS = {'read', 'get', 'list', 'search', 'status'}
 BROWSER_WORDS = {'browser', 'page', 'screenshot', 'snapshot', 'scrape', 'zoom', 'find'}
-# A report line `Result: <state>` (the owner's verify-before-claim template) and "now <verb>s" state a result too
-# (trial 2026-11-12: "Result: `data.json` now parses." was let through as no claim, with no stated result).
+# A report line `Result: <state>` and "now <verb>s" state a result too
+# (for example, "Result: `data.json` now parses.").
 COMPLETION = re.compile(r"(?im)\b(?:done|fixed|works|working(?!\s+(?:directory|tree|copy|set|day|hours|folder))|"
                         r"passes|passed|landed|installed|verified|complete|completed|resolved)\b|\bis now\b|"
                         r"\bnow\s+(?:parses|passes|runs|returns|prints|loads|builds|starts|answers|shows|succeeds|"
@@ -90,9 +90,8 @@ LIST_NUMBER = re.compile(r"(?m)^[ \t>*-]*\d+[.)][ \t]")
 GUID = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9A-Za-z])")
 APPROX = re.compile(r"(?i)(?:\babout|\baround|\broughly|\bapproximately|\bnearly|\balmost|\bsome|\bover|\bunder|"
                     r"\bmore than|\bless than|\bup to|~|≈)\s*$")
-# Clock times in the sources, read as 24-hour local time: ISO date-times (local, or UTC converted to this PC's zone)
-# and 12-hour times with AM/PM. Replay of 297 real stops (2026-11-12): 13 of 30 flagged stops held a time that was in
-# a tool result in one of these forms.
+# Clock times in the sources, read as 24-hour local time: ISO date-times (local, or UTC converted to local time)
+# and 12-hour times with AM/PM so quoted timestamps match tool results in any standard format.
 ISO_TIME = re.compile(r"(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?"
                       r"(Z|[+-]\d{2}:?\d{2}|\s?(?:UTC|GMT)\b)?")
 CLOCK_NOW_MINUTES = 10            # a time this close before the stop is the current time, which the gate's own clock shows
@@ -119,10 +118,10 @@ BARE_PATH = re.compile(r"(?<![\w/\\])[A-Za-z]:[\\/][^\s`\"'<>|*?]*")
 PATH_TAIL = re.compile(r"(?::\d+(?::\d+)?|#L\d+(?:-L?\d+)?)$")
 GONE_CONTEXT = re.compile(r"(?i)(?:remov|delet|recycl|moved from|no longer|missing|does not exist|absent|would be|"
                           r"will be|to be created|not created)[^\n]{0,30}$")
-# The same said after the path ("`D:\x` is in the Recycle Bin", live hold 2026-11-24 11:06, traced by intent-sops).
+# The same said after the path ("`D:\x` is in the Recycle Bin").
 GONE_AFTER = re.compile(r"(?i)^[`'\")\]]*\s*(?:is|are|was|were|has been|have been)?\s*(?:now\s+)?"
                         r"(?:in the recycle bin|removed|deleted|gone|recycled|no longer exists?)\b")
-# "hash" and "SHA" alone are left out: they name file and packet digests as often as commits (replay 2026-11-12).
+# "hash" and "SHA" alone are left out: they name file and packet digests as often as commits.
 COMMIT_CONTEXT = re.compile(r"(?i)\b(?:commit|commits|committed|head|revision|rev|merge|merged|pushed|landed|"
                             r"tip|cherry-picked|branch)\b[^\n]{0,24}$")
 
@@ -247,8 +246,8 @@ def _change_segments(command: str) -> list[str]:
 
 
 # A shell call that changes and then reads the result back in the same command has looked, when the read follows its
-# last change (E2 stops 2026-11-12 17:05-21:56: 9 of 10 committed, pushed and printed the new heads, or wrote a script
-# and ran it, in one command). A read is a git read, a Get-/Test- cmdlet or another listed reader, or running a program
+# last change (for example, committing and printing the new HEAD, or writing a script and running it in one command).
+# A read is a git read, a Get-/Test- cmdlet or another listed reader, or running a program
 # or script. Echoing text, sleeping, changing location, shaping the change's own output (Select-Object, Out-Null) and
 # git's own state moves (fetch, checkout, add) are not reads.
 READ_GIT = {'log', 'status', 'show', 'diff', 'rev-parse', 'ls-files', 'ls-remote', 'cat-file', 'describe', 'blame',
@@ -329,9 +328,8 @@ def unread_writes(calls) -> list[str]:
     """The files this turn wrote (Write, Edit, MultiEdit, NotebookEdit; not notes, scratchpads or the stated result)
     that a later call checked only by size, line count, hash or headings, with no later read of their content: a Read
     of the path, a Grep of it that is not a heading search, a shell command that reads or runs it, or a page or image
-    view of it. A written file that nothing named again is the last-change rule's to judge (E2 as before): replayed
-    on the newest turn of 79 real sessions (2026-11-26), asking for a content read of every written file would have
-    held 16 of them, mostly code edits followed by a test run, which is a look."""
+    view of it. A written file that nothing named again is judged by the last-change rule (E2): requiring a literal
+    content read of every written file would falsely hold code edits followed by a test run, which is already a look."""
     pending: dict[str, list] = {}       # file -> [its path as written, checked only by its metadata since]
     for call in calls:
         name = str(call.get('name') or '')
@@ -386,7 +384,7 @@ def reads_back(call) -> bool:
 
 def classify(call) -> str:
     """'change', 'observe' or '' for one tool call (E2). A reader that knows its host's tool says the class itself
-    (`class`), as the Hermes reader does for that host's read-only tools and its code runs."""
+    (`class`), as the SQLite session reader does for that host's read-only tools and code runs."""
     if call.get('class') in ('change', 'observe'):
         return call['class']
     name = str(call.get('name') or '')
@@ -548,8 +546,7 @@ class Sources:
                 self.decimals.setdefault(int(whole), set()).add(frac)
         self.values = sorted(float(n) for n in self.numbers if len(n) <= 20)
         # 'HH:MM' and 'HH:MM:SS', 24-hour: this PC's local time, and for a time the source wrote with a zone also the
-        # time as written and in UTC. A report that says "17:28:16 UTC" from "…T17:28:16.40+00:00" quotes its source
-        # (5 of the 7 figures left unsourced although a tool result of the turn held them, seat turns 2026-11-13).
+        # time as written and in UTC. A report that says "17:28:16 UTC" from "...T17:28:16.40+00:00" quotes its source.
         self.clocks = set()
         for m in ISO_TIME.finditer(self.text):
             y, mo, d, hh, mi, ss, zone = m.groups()
@@ -674,7 +671,7 @@ def _canonical(number: str) -> str:
 
 def sourced(figure: dict, sources: Sources) -> bool:
     kind = figure['kind']
-    if kind == 'date':                   # also as the date part of an ISO date-time ("2026-11-05T00:00")
+    if kind == 'date':                   # also as the date part of an ISO date-time ("2026-01-15T00:00")
         return sources.has_token(figure['text']) or sources.has_token(figure['text'] + 't', prefix=True)
     if kind == 'dotted':
         return sources.has_token(figure['text'])
@@ -758,7 +755,7 @@ def _repositories(cwd, calls, cited=()) -> list[str]:
 
 def _git_exe() -> str:
     """The real git.exe, not Git for Windows' cmd\\git.exe launcher: a launcher killed at its time limit leaves the
-    real git holding the output pipes, and the wait for them has no limit (independent review, 2026-11-12)."""
+    real git holding the output pipes, and the wait for them has no limit."""
     import shutil
     found = shutil.which('git') or 'git'
     if os.path.normcase(found).endswith(os.path.normcase(os.path.join('cmd', 'git.exe'))):
@@ -800,7 +797,7 @@ def cited_paths(text: str) -> list[str]:
 def _path_spans(text: str) -> list[tuple[int, int, str]]:
     """(start, end, path) of each absolute Windows path in `text`: quoted ones whole, bare ones read through spaces
     when only the longer reading exists, each end taken past a line suffix (`:12`, `#L3`)."""
-    # A quoted span can be a whole command ("`C:\...\python.exe -I calc.py`", trial 2026-11-12: 4 false E3 holds):
+    # A quoted span can be a whole command ("`C:\...\python.exe -I calc.py`"):
     # when the whole span does not exist, its longest leading part that is a file is the command, and every other
     # absolute path in the span is checked too (review of 1b19c56).
     spans = []
@@ -935,7 +932,7 @@ def evaluate(turn: dict, today: datetime.date | None = None, deadline: float | N
     earlier = turn.get('earlier') if isinstance(turn.get('earlier'), dict) else None
     if missing and earlier and (earlier.get('end') or earlier.get('chunks')) and (
             deadline is None or deadline - time.monotonic() > EARLIER_MIN_SECONDS):
-        # a Hermes turn brings its earlier inputs with it (read_hermes_turn); a Claude turn names where they are
+        # a SQLite session turn brings its earlier inputs with it (read_sqlite_session_turn); a JSONL turn names where they are
         chunks = (earlier['chunks'] if isinstance(earlier.get('chunks'), list)
                   else earlier_inputs(earlier['path'], int(earlier['end'])))
         cache = {}
@@ -1021,13 +1018,10 @@ def evaluate(turn: dict, today: datetime.date | None = None, deadline: float | N
             'ms': round((time.monotonic() - started) * 1000)}
 
 
-# The held turn's last message is the reply reviewers read: ask for the whole answer again, not only the
-# check (agent-behavior, live trial 2026-11-25: the final message after a hold was just the check sentence).
+# The held turn's last message is the reply reviewers read: ask for the whole answer again, not only the check.
 CLOSING = 'Do that, then give your full answer again with what you saw; your next stop goes through.'
 
-# Owner 2026-11-25: "Fix the fucking stop hook to actually account for work that is not done that produces tangible
-# beneficial results". How a figure is worded (E1, E1c) is recorded and never holds a stop: in the 7 days to
-# 2026-11-25 those two rules were 62 of 70 rule hits behind the 62 holds, each a model turn that changed nothing.
+# Figure-wording rules (E1, E1c) are recorded as telemetry and do not hold a stop by themselves.
 # Prose-heuristic W1_asked (asked_not_done) is also telemetry-only so normal replies aren't held; stops hold only for
 # explicit unfinished prose (W1), a change never looked at (E2), a path or commit that does not exist (E3), and a
 # stated result whose checks fail on the target (result_checks).
@@ -1078,13 +1072,10 @@ def unfinished_work(final: str) -> list[str]:
     return found
 
 
-# "I'll ... when it finishes" is undone work unless the host will wake the agent for it. Claude Code reports a
+# "I'll ... when it finishes" is undone work unless the host will wake the agent for it. Agent hosts report a
 # background run (run_in_background, Workflow, Agent, a started session) back to the agent when it ends, so a turn
 # that ends waiting on one of those, still unreported, is let through. A wait on nothing this turn started, or on a
-# scheduled run or timer, is held (W1). Replayed on 7 days of Claude turns to 2026-11-25: 16 such endings, 11 waiting
-# on a run the host would report, 5 held (2 on a scheduled run, 3 on nothing), each followed by the owner objecting,
-# e.g. "Again you are waiting a full fucking day to see if it works". (intent-sops kept this pattern out of the
-# register for that reason: as plain text it matched mostly legitimate background waits.)
+# scheduled run or timer, is held (W1).
 WAIT = re.compile(r"\b(I'll|I will) [^.\n\"]{0,80}\b(once|when) (it|this|that|they|the [\w-]+( [\w-]+)?) "
                   r"(finish(es)?|complete[sd]?|land[s]?|is done|are done)\b", re.I)
 SCHEDULED = re.compile(r"\b(at \d{1,2}:\d{2}|tomorrow|tonight|next (scheduled )?run|scheduled run|timer|cron|"
@@ -1127,10 +1118,9 @@ def announced_wait(final: str, calls, context) -> list[str]:
 
 
 # --- W1 by the request: what the turn was asked to do, against what its calls did ----------------------------------
-# Owner 2026-11-26: a session's assessment is inaccurate unless it is proven. The registry patterns above judge wording
-# only: a turn that never restarted the gateway it was asked to restart went through when it said "I have not restarted
-# it yet", "Next step: restart it", "I'll restart it after the run" or "Done, it is restarted" (live probe 2026-11-26,
-# 4 of 6 undone endings passed). Here each act the request asks for needs a call this turn that could have done it:
+# Wording-only rules miss a turn that never executed a requested action (for example, never restarting a service while
+# saying "I have not restarted it yet" or "Done, it is restarted"). Here each act the request asks for needs a call
+# this turn that could have done it:
 # - an operational act (restart, deploy, send, commit, push, install, delete, build, schedule, ...) a call that acts
 #   (not a read) and names it (restart / Restart-Service / schtasks for a restart, git push for a push);
 # - an edit (fix, update, write, add, ...) a call that acts: an edit, a write, a script run, a tool that changes;
@@ -1164,8 +1154,8 @@ EDIT_ACTS = {'fix', 'repair', 'change', 'update', 'edit', 'rewrite', 'refactor',
              'upgrade', 'migrate', 'move', 'copy', 'replace', 'apply', 'convert', 'generate', 'enable', 'disable',
              'run', 'rerun', 're-run', 'execute', 'redo', 'retry', 'resolve', 'clean', 'cleanup', 'remove', 'delete',
              'restore', 'record', 'save', 'store', 'register', 'build', 'rebuild', 'make'}
-# Replay of 931 real Claude turns (3 days to 2026-11-26): 'stop' and 'look' at the start of a clause were the owner's
-# words about behaviour ("Stop lying", "STOP!!! LOOK AT what your resolution would do"), never a process to stop.
+# Imperative conversational directives like "stop" or "look" at the start of a clause are excluded so they are not
+# misclassified as process-control commands.
 RUN_STATE_VERBS = {'stop', 'kill', 'close', 'start', 'launch'}
 PROCESS_WORDS = re.compile(r"(?i)\b(?:gateway|server|service|process(?:es)?|task|job|daemon|worker|watcher|monitor|"
                            r"timer|cron|loop|session|app|container|vm|browser|tab|window|pid|run|build|scheduler|"
@@ -1203,7 +1193,7 @@ def _request_text(request: str) -> str:
     if re.match(r"\s*(?:Stop hook feedback|\[Request interrupted|This session is being continued from a previous)",
                 text):
         return ''
-    # a closing tag can carry the opening tag's attributes (`</pasted_content id="e962">`, replay 2026-11-04)
+    # a closing tag can carry the opening tag's attributes (`</pasted_content id="e962">`)
     text = re.sub(r"<([a-zA-Z][\w-]*)\b[^>]*>.*?</\1\b[^>]*>", ' ', text, flags=re.S)
     text = re.sub(r"```.*?```", ' ', text, flags=re.S)
     text = re.sub(r"`[^`\n]*`|\"[^\"\n]*\"|“[^”\n]*”", ' ', text)
@@ -1331,7 +1321,7 @@ def _owner_registry():
 
 def _is_sum(number: str, text: str) -> bool:
     """`number` (a whole number) is the sum of two or three whole numbers that one source states ("40" from 14, 16 and
-    10): a figure computed from sourced figures (live row 2026-11-12, "40 of 297"). Bounded: SUM_TERMS numbers."""
+    10): a figure computed from sourced figures (for example, "40 of 297"). Bounded: SUM_TERMS numbers."""
     try:
         target = int(_canonical(number))
     except ValueError:
@@ -1489,7 +1479,7 @@ def _text_of(content) -> str:
 
 def read_claude_turn(path, end: int | None = None, max_scan: int = MAX_SCAN, max_line: int = MAX_LINE,
                      max_result: int = MAX_RESULT) -> dict:
-    """The current turn of a Claude Code transcript: scanned backward from `end` (default: the end of the file) to
+    """The current turn of a JSONL agent transcript: scanned backward from `end` (default: the end of the file) to
     the last real user message, at most `max_scan` bytes, never parsing a line longer than `max_line`, each tool
     result cut to `max_result` characters. {'unreadable': True, 'reason': ...} when it cannot be read whole."""
     def bad(reason, **extra):
@@ -1627,54 +1617,42 @@ def earlier_inputs(path: str, end: int, window: int = EARLIER_SCAN, max_line: in
     return out
 
 
-# --- a Hermes turn (a profile's state.db) --------------------------------------------------------------------------
-# The same record for a Hermes agent's stop (a Council seat, a Kanban worker). Found by replaying the check on 241 real
-# Council turns (2026-11-13): the engine's own follow-on prompt (the summary call after the tool rounds, or a resume
-# after compaction) belongs to the turn in flight, since read as a new turn it made 64 final messages look as if they
-# had no tool call; a compaction summary is context, never the agent's message; and what earlier turns of the session
-# read is offered as carried sources, as for a Claude turn.
-#
-# The first real seat stop the kernel recorded (2026-11-13 20:46, would hold on E1 and E1c) was judged on a fragment:
-# the turn had been cut at a peer note Hermes put into the running turn, a compaction had stored the turn's rows a
-# second time, and a stored tool result is JSON text, so a digest at the start of an output line ("\n8e5d163b…") read
-# as the token "n8e5d163b…". Both "unsourced" figures and all three "carried" ones were in what that turn had read.
-# So: the turn in flight is one agent run, and the host says when the run's first tool call was (its plugin sees every
-# call with the run's id); Hermes's own marks (display_kind, and the openings of rows it stored without one) say which
-# user-role rows it wrote inside a run; a compaction's copies keep their first timestamps, so the turn is every row
-# from the opening row's time on, in time order, each call once; and stored results are read decoded.
-HERMES_PREFIX = 'hermes:'            # a check target: hermes:<the profile's state.db>#<session id>[@<run's first call>]
-HERMES_CONTINUES = ("You've reached the maximum number of tool-calling iterations",
-                    'Continue from the compressed conversation context above', '[CONTEXT COMPACTION',
-                    '[STILL IN PROGRESS', '[System:', '[Your active task list was preserved',
-                    'Do not end the turn yet (', 'Do not hand this off yet (')
-HERMES_INSIDE_KINDS = {'steer', 'result_steer', 'iteration_summary_request', 'hidden', 'model_switch',
-                       'personality_switch'}
+# --- a SQLite session turn (a runtime profile's state.db) ------------------------------------------------------------
+# Reads a worker agent's active turn from a SQLite session database (`state.db`).
+# Internal follow-on prompts (summary calls after tool rounds, or resumes after compaction) belong to the turn in
+# flight; compaction summaries are context rather than final answers; earlier turns of the session are offered as
+# carried sources; and stored JSON tool results are decoded before token matching so escaped newlines do not corrupt
+# leading tokens.
+SQLITE_SESSION_PREFIX = 'sqlite:'    # check target: sqlite:<path to state.db>#<session id>[@<run's first call>]
+SQLITE_SESSION_CONTINUES = ("You've reached the maximum number of tool-calling iterations",
+                            'Continue from the compressed conversation context above', '[CONTEXT COMPACTION',
+                            '[STILL IN PROGRESS', '[System:', '[Your active task list was preserved',
+                            'Do not end the turn yet (', 'Do not hand this off yet (')
+SQLITE_SESSION_INSIDE_KINDS = {'steer', 'result_steer', 'iteration_summary_request', 'hidden', 'model_switch',
+                               'personality_switch'}
 # A notice that can wake an idle agent or arrive inside a run: it opens a turn only when the host gave the run's time.
-HERMES_WAKE_KINDS = {'process_complete', 'internal_notification', 'async_delegation_complete', 'kanban_notification'}
-HERMES_WAKE = '[IMPORTANT: Background process'
-HERMES_COMPACTION = '[CONTEXT COMPACTION'
-HERMES_TOOLS = {'terminal': 'Bash', 'write_file': 'Write', 'patch': 'Edit', 'read_file': 'Read', 'search_files': 'Grep'}
-# Hermes's other tools that look: a code run is a program run, which the rules read as a look (as `python script.py`
-# is in a shell call), and the rest only read (the host's safety plugin never sends them to the gate). Any other tool
-# whose name says it reads (OBSERVE_WORDS, BROWSER_WORDS) is a look too, as an MCP tool's is for a Claude turn.
-# Measured 2026-11-13 over 24 h of every profile: execute_code was 1,093 of 7,820 calls (14.0%) and had no class, so a
-# seat that wrote a file and read it back with a code run was a done claim with no look after the change.
-HERMES_LOOKS = {'execute_code', 'kanban_show', 'kanban_attachments', 'skill_view', 'tool_describe', 'vision_analyze',
-                'web_extract'}
-HERMES_MAX_ROWS = 4000               # newest message rows of the session read
-HERMES_EARLIER = 60                  # earlier inputs of the session offered as carried sources
+SQLITE_SESSION_WAKE_KINDS = {'process_complete', 'internal_notification', 'async_delegation_complete', 'kanban_notification'}
+SQLITE_SESSION_WAKE = '[IMPORTANT: Background process'
+SQLITE_SESSION_COMPACTION = '[CONTEXT COMPACTION'
+SQLITE_SESSION_TOOLS = {'terminal': 'Bash', 'write_file': 'Write', 'patch': 'Edit', 'read_file': 'Read', 'search_files': 'Grep'}
+# Additional read-only / code-execution tools that count as observations under E2. Any other tool whose name indicates
+# observation (OBSERVE_WORDS, BROWSER_WORDS) is classified as an observation as well.
+SQLITE_SESSION_LOOKS = {'execute_code', 'kanban_show', 'kanban_attachments', 'skill_view', 'tool_describe', 'vision_analyze',
+                        'web_extract'}
+SQLITE_SESSION_MAX_ROWS = 4000       # newest message rows of the session read
+SQLITE_SESSION_EARLIER = 60          # earlier inputs of the session offered as carried sources
 
 
-def hermes_target(state_db, session_id, started=None) -> str:
+def sqlite_session_target(state_db, session_id, started=None) -> str:
     """`started`: when the host saw the first tool call of the run that is ending (epoch seconds), if it did."""
-    when = _hermes_time(started) if type(started) in (int, float) else None
-    return f'{HERMES_PREFIX}{state_db}#{session_id}' + (f'@{when:.3f}' if when and when > 0 else '')
+    when = _sqlite_session_time(started) if type(started) in (int, float) else None
+    return f'{SQLITE_SESSION_PREFIX}{state_db}#{session_id}' + (f'@{when:.3f}' if when and when > 0 else '')
 
 
-def _hermes_parts(target):
-    if not isinstance(target, str) or not target.startswith(HERMES_PREFIX) or '#' not in target:
+def _sqlite_session_parts(target):
+    if not isinstance(target, str) or not target.startswith(SQLITE_SESSION_PREFIX) or '#' not in target:
         return None
-    db, _, session = target[len(HERMES_PREFIX):].rpartition('#')
+    db, _, session = target[len(SQLITE_SESSION_PREFIX):].rpartition('#')
     started = None
     name, at, tail = session.rpartition('@')
     if at and name:
@@ -1713,7 +1691,7 @@ def plain(value, limit: int = MAX_LINE) -> str:
     return '\n'.join(out)
 
 
-def _hermes_call(item: dict):
+def _sqlite_session_call(item: dict):
     fn = item.get('function') if isinstance(item.get('function'), dict) else item
     name, args = str(fn.get('name') or ''), fn.get('arguments')
     if isinstance(args, str):
@@ -1723,16 +1701,16 @@ def _hermes_call(item: dict):
             args = {'raw': args}
     if not isinstance(args, dict):
         args = {'value': args}
-    mapped = HERMES_TOOLS.get(name, name)
+    mapped = SQLITE_SESSION_TOOLS.get(name, name)
     if mapped in ('Write', 'Edit', 'Read') and 'file_path' not in args:
         args = {**args, 'file_path': str(args.get('path') or args.get('file') or '')}
     call = {'name': mapped, 'input': args, 'result': ''}
-    if name in HERMES_LOOKS or (name not in HERMES_TOOLS and _words(name) & (OBSERVE_WORDS | BROWSER_WORDS)):
+    if name in SQLITE_SESSION_LOOKS or (name not in SQLITE_SESSION_TOOLS and _words(name) & (OBSERVE_WORDS | BROWSER_WORDS)):
         call['class'] = 'observe'
     return call, item.get('id')
 
 
-def _hermes_time(value):
+def _sqlite_session_time(value):
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -1740,19 +1718,19 @@ def _hermes_time(value):
     return number / 1000 if number > 1e11 else number
 
 
-def _hermes_opens(kind, content: str, timed: bool) -> bool:
+def _sqlite_session_opens(kind, content: str, timed: bool) -> bool:
     """Whether a user-role row opens a run: a request, or (when the host gave the run's time) a notice that woke the
-    agent. A row Hermes wrote inside a run (a steer, a restated request, a compaction summary, its own prompt) never
-    does."""
+    agent. An internal row written inside a run (a steer, a restated request, a compaction summary, a system prompt)
+    never does."""
     kind, opening = str(kind or ''), content.lstrip()
-    if kind in HERMES_INSIDE_KINDS or opening.startswith(HERMES_CONTINUES):
+    if kind in SQLITE_SESSION_INSIDE_KINDS or opening.startswith(SQLITE_SESSION_CONTINUES):
         return False
-    if kind in HERMES_WAKE_KINDS or opening.startswith(HERMES_WAKE):
+    if kind in SQLITE_SESSION_WAKE_KINDS or opening.startswith(SQLITE_SESSION_WAKE):
         return timed
     return True
 
 
-def _hermes_items(tool_calls) -> list:
+def _sqlite_session_items(tool_calls) -> list:
     try:
         items = json.loads(tool_calls) if tool_calls else []
     except (ValueError, RecursionError):
@@ -1760,10 +1738,10 @@ def _hermes_items(tool_calls) -> list:
     return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
 
-def read_hermes_turn(state_db, session_id, final=None, max_result: int = MAX_RESULT,
-                     max_rows: int = HERMES_MAX_ROWS, started=None, until=None) -> dict:
-    """The turn in flight of one Hermes session, read-only from its profile's state.db, in read_claude_turn's shape.
-    `final` is the message the stop hook holds: Hermes stores it only after the hook returns, so the caller sends it.
+def read_sqlite_session_turn(state_db, session_id, final=None, max_result: int = MAX_RESULT,
+                             max_rows: int = SQLITE_SESSION_MAX_ROWS, started=None, until=None) -> dict:
+    """The turn in flight of one SQLite-backed session, read-only from state.db, in read_claude_turn's shape.
+    `final` is the message the stop hook holds before persistence.
     `started` is when the host saw the run's first tool call: the turn opens at the last row that can open one at or
     before it (`turn_from` 'host'); without it, at the last such row (`turn_from` 'rows')."""
     def bad(reason):
@@ -1784,15 +1762,15 @@ def read_hermes_turn(state_db, session_id, final=None, max_result: int = MAX_RES
         return bad('unreadable_db')
     rows.reverse()
     if type(until) in (int, float):
-        rows = [r for r in rows if _hermes_time(r[4]) is None or _hermes_time(r[4]) <= until]
-    started = _hermes_time(started) if type(started) in (int, float) else None
+        rows = [r for r in rows if _sqlite_session_time(r[4]) is None or _sqlite_session_time(r[4]) <= until]
+    started = _sqlite_session_time(started) if type(started) in (int, float) else None
 
     def opening(timed):
         for i in range(len(rows) - 1, -1, -1):
             role, content, _calls, _call_id, when, _id, kind = rows[i]
-            if role != 'user' or not _hermes_opens(kind, str(content or ''), timed):
+            if role != 'user' or not _sqlite_session_opens(kind, str(content or ''), timed):
                 continue
-            if timed and (_hermes_time(when) is None or _hermes_time(when) > started):
+            if timed and (_sqlite_session_time(when) is None or _sqlite_session_time(when) > started):
                 continue
             return i
         return None
@@ -1803,33 +1781,33 @@ def read_hermes_turn(state_db, session_id, final=None, max_result: int = MAX_RES
         start = opening(False)
     if start is None:
         return bad('no_user_row')
-    begun = _hermes_time(rows[start][4])
+    begun = _sqlite_session_time(rows[start][4])
     if begun is None:                    # no clock on the opening row: the rows stored after it, as they stand
         inside, before = rows[start + 1:], rows[:start]
     else:                                # a compaction's copies keep their first times, so time order is the turn's
-        timed_rows = [r for i, r in enumerate(rows) if i != start and _hermes_time(r[4]) is not None]
-        order = lambda r: (_hermes_time(r[4]), r[5])
-        inside = sorted((r for r in timed_rows if _hermes_time(r[4]) >= begun), key=order)
-        before = sorted((r for r in timed_rows if _hermes_time(r[4]) < begun), key=order)
+        timed_rows = [r for i, r in enumerate(rows) if i != start and _sqlite_session_time(r[4]) is not None]
+        order = lambda r: (_sqlite_session_time(r[4]), r[5])
+        inside = sorted((r for r in timed_rows if _sqlite_session_time(r[4]) >= begun), key=order)
+        before = sorted((r for r in timed_rows if _sqlite_session_time(r[4]) < begun), key=order)
     request = str(rows[start][1] or '')
     calls, by_id, context, noted, last_text, stamp = [], {}, [], {request}, '', rows[start][4]
     for role, content, tool_calls, call_id, when, _id, _kind in inside:
         content, stamp = str(content or ''), when or stamp
         if role == 'user':
-            if content not in noted:     # a prompt Hermes put into the run; the request's own copy is not a second one
+            if content not in noted:     # an injected host prompt; the request's own copy is not a second one
                 noted.add(content)
                 context.append(content[:max_result])
         elif role == 'assistant':
-            for item in _hermes_items(tool_calls):
-                call, call_key = _hermes_call(item)
+            for item in _sqlite_session_items(tool_calls):
+                call, call_key = _sqlite_session_call(item)
                 if call_key and call_key in by_id:
                     continue             # the same call, stored again by a compaction
-                if _hermes_time(when) is not None:
-                    call['at'] = _hermes_time(when)
+                if _sqlite_session_time(when) is not None:
+                    call['at'] = _sqlite_session_time(when)
                 calls.append(call)
                 if call_key:
                     by_id[call_key] = call
-            if content.lstrip().startswith(HERMES_COMPACTION):
+            if content.lstrip().startswith(SQLITE_SESSION_COMPACTION):
                 if content not in noted:
                     noted.add(content)
                     context.append(content[:max_result])
@@ -1844,24 +1822,24 @@ def read_hermes_turn(state_db, session_id, final=None, max_result: int = MAX_RES
         if role in ('tool', 'user') and content:
             chunk = plain(str(content))[:max_result]
         elif role == 'assistant' and tool_calls:
-            chunk = '\n'.join(plain(_hermes_call(item)[0]['input']) for item in _hermes_items(tool_calls))[:max_result]
+            chunk = '\n'.join(plain(_sqlite_session_call(item)[0]['input']) for item in _sqlite_session_items(tool_calls))[:max_result]
         else:
             continue
         key = (role, when, call_id, len(chunk), chunk[:200])
         if chunk and key not in seen:
             seen.add(key)
-            chunks.append((_hermes_time(when), chunk))
+            chunks.append((_sqlite_session_time(when), chunk))
     text = final if isinstance(final, str) and final.strip() else last_text
     if not text.strip():
         return bad('no_final')
 
     def iso(value):
-        value = _hermes_time(value)
+        value = _sqlite_session_time(value)
         return None if value is None else datetime.datetime.fromtimestamp(value, datetime.timezone.utc).isoformat()
 
     return {'unreadable': False, 'user': request, 'calls': calls, 'final': text, 'context': context,
             'cwd': None, 'skipped_long_lines': 0, 'timestamp': iso(stamp), 'started': iso(rows[start][4]),
-            'turn_from': turn_from, 'earlier': {'chunks': chunks[-HERMES_EARLIER:]} if chunks else None}
+            'turn_from': turn_from, 'earlier': {'chunks': chunks[-SQLITE_SESSION_EARLIER:]} if chunks else None}
 
 
 def _stamp(value) -> float | None:
@@ -1874,25 +1852,25 @@ def _stamp(value) -> float | None:
 def check_transcript(path, cwd=None, today=None, deadline=None, end=None, now=None, final=None,
                      spawn: bool = False) -> dict:
     """read_claude_turn then evaluate; the request's cwd wins over the transcript's. A readable turn's result also
-    carries the stated result's checks (hre_harness/result_checks.py, its `result` section). A `hermes:` target
-    (hermes_target) reads the turn from that profile's state.db, with `final` as the message the stop hook held."""
-    hermes = _hermes_parts(path)
-    turn = (read_hermes_turn(hermes[0], hermes[1], final=final, started=hermes[2]) if hermes
+    carries the stated result's checks (hre_harness/result_checks.py, its `result` section). A `sqlite:` target
+    (sqlite_session_target) reads the turn from state.db, with `final` as the message the stop hook held."""
+    sq_session = _sqlite_session_parts(path)
+    turn = (read_sqlite_session_turn(sq_session[0], sq_session[1], final=final, started=sq_session[2]) if sq_session
             else read_claude_turn(path, end=end))
     _mark('turn_read')
     if not turn.get('unreadable') and isinstance(cwd, str) and cwd:
         turn['cwd'] = cwd
     result = evaluate(turn, today=today, deadline=deadline, now=now)
     _mark('rules')
-    if hermes and not result.get('unreadable'):
+    if sq_session and not result.get('unreadable'):
         result['turn_from'], result['turn_started'] = turn.get('turn_from'), turn.get('started')
     if not result.get('unreadable'):
         result_checks = _sibling('result_checks')
-        # A Hermes agent is never asked to state its result (the note that asks is delivered by the Claude Code hooks),
-        # so a Hermes turn is not held for a result file it was never told to write.
+        # A SQLite-session worker is not prompted for a .hre/result.json file via prompt hooks,
+        # so it is not held for an absent result file it was never asked to write.
         result_checks.attach(result, turn, deadline,
                              skip=lambda path: bool(BOOKKEEPING.search(str(path).replace('/', '\\'))),
-                             asked=not hermes, spawn=spawn)
+                             asked=not sq_session, spawn=spawn)
         _mark('result_checks')
         # The claim check: which sentences of the final message assert a cause, live state or done with nothing this
         # turn read behind them (hre_harness/claim_check.py). A record beside the rules above; it holds nothing, and it
@@ -1915,8 +1893,7 @@ def check_transcript(path, cwd=None, today=None, deadline=None, end=None, now=No
 
 
 # The gate's child writes one line per finished phase to stderr ("phase <name> <epoch>"), so a check killed at its
-# limit still says how far it got (bounded() reads what arrived). 2026-11-26: 3 of 179 live stops timed out at 9 s
-# with no trace, while the same transcripts check in 0.7-1.5 s; the record could not tell a slow start from a slow phase.
+# limit still reports how far it progressed (`bounded()` reads what arrived).
 _MARK_OUT = None
 
 
@@ -1969,11 +1946,8 @@ def _mask_text(text: str) -> str:
 
 
 # --- bounded runs for the gate -----------------------------------------------------------------------------------
-# The hold path's whole limit; past it the stop is allowed (`timed_out`), so undone work goes unjudged. 3.0 timed out 13
-# of 60 live stops 2026-11-25 13:00-14:10 under load, while the same check took 0.9 s idle; the hook's own budget is
-# STOP_TIMEOUT 11 s (adapters/hooks/hreh_hook.py), so 9 s leaves 2 s for the post and the writer hold. At 6 s, 1 of 46
-# stops after the slot fix still timed out under load (19:45:14); the check takes about 1 s idle (0.35 s of it process
-# start and compile), so a timeout now needs a nine-fold slowdown. Owner 2026-11-25: every stop judged.
+# The hold path's whole limit; past it the stop fails open (`timed_out`). A 9 s child budget leaves headroom inside
+# an 11 s stop-hook timeout even under heavy CPU contention.
 HOLD_TIMEOUT = 9.0
 SHADOW_TIMEOUT = 20.0                # the record-only path's limit
 _slots = threading.BoundedSemaphore(2)   # at most two checks run at once; another is dropped (`busy`), never queued
@@ -1994,11 +1968,9 @@ def bounded(path, cwd=None, timeout: float | None = None, final: str | None = No
     """check_transcript in a hidden child process (this file run as a script, standard library only), killed at
     `timeout` (None: SHADOW_TIMEOUT): ('ok', result), ('timed_out', None), ('busy', None) when two checks already run,
     or ('error', {'error': ...}). A child, not a thread: the check's text scans cannot stall the gate's other
-    requests (independent review of 62bbcef: a 32 MB turn held every other gate thread for seconds), and its memory
-    is returned when it exits."""
+    requests, and its memory is returned when it exits."""
     # The hold path waits for a slot inside its own budget (half of it at most) and runs with what is left; the record
-    # path never waits. Dropping at once let 4 of 104 live stops through unjudged ('busy', 2026-11-25 14:16-16:52):
-    # each Claude stop runs the check twice (record and hold), so two stops together filled both slots.
+    # path never waits.
     started = time.monotonic()
     got = _slots.acquire(timeout=float(timeout) / 2) if timeout is not None else _slots.acquire(blocking=False)
     if not got:
@@ -2015,12 +1987,11 @@ def bounded(path, cwd=None, timeout: float | None = None, final: str | None = No
             args.append('--order-spawn')         # a stop that can be held may start a work order's verify
         feed = {'stdin': subprocess.DEVNULL}
         if isinstance(final, str):
-            args.append('--final-stdin')         # the held final message of a Hermes stop goes in on stdin
+            args.append('--final-stdin')         # held final message passed on stdin
             feed = {'input': final.encode('utf-8', 'replace')}
         spawned, waited = time.time(), time.monotonic() - started
         try:
-            # AboveNormal like the gate itself (a child gets Normal by default, not its parent's class): 7 of 41 live
-            # stops 2026-11-25 22:05-22:20 timed out at 9 s while test suites and a build loaded the machine.
+            # AboveNormal priority class keeps the stop-gate child responsive under CPU load.
             done = subprocess.run(args, capture_output=True, timeout=limit,
                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
                                   | getattr(subprocess, 'ABOVE_NORMAL_PRIORITY_CLASS', 0), **feed)

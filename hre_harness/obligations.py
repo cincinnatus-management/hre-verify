@@ -16,7 +16,7 @@ Interface (one JSON object in, one out; any agent's hook can call it):
     python -m hre_harness.obligations cost    [--home DIR]  < {"session"?}     how holds ended and what they cost
     python -m hre_harness.obligations serve   [--home DIR]    JSON lines: {"id", "method", "params"} -> {"id", "result"|"error"}
 
-evidence items are {"tool", "input", "output", "ok"}. A Claude Code hook may pass transcript_path instead of text and
+evidence items are {"tool", "input", "output", "ok"}. An agent hook may pass transcript_path instead of text and
 evidence: the current turn (from the last real user prompt) is read from the transcript, its final text and every tool
 call with its result. act is the PreToolUse check (decision 0022, AMNESIA): a call that repeats a failed approach from
 the recurring-problems ledger (`HRE_FAILED_ACTS_CATALOG` / `HRE_FAILED_ACTS_LEDGER`) is refused, with the ledger's proven approach, unless
@@ -316,8 +316,8 @@ class Ledger:
                 self.db.execute("UPDATE obligations SET turns=turns+1 WHERE id=?", (row["id"],))
         # What this turn started and left running is watched until its end is observed (TURNEND); an end observed later
         # in the same turn closes it at once, and an open watch carries to later turns like any obligation. A brief
-        # (session key "...:brief...") opens none: its evidence is the turn's reads, so every brief would re-open the
-        # turn's runs (six duplicate watches in session 81f1e172, 2026-11-04).
+        # (session key "...:brief...") opens none: its evidence is the turn's reads, so every brief would otherwise
+        # re-open duplicate watches on the turn's runs.
         for i, e in enumerate([] if ":brief" in session else evidence or []):
             for target in surfaces.watch_targets(str(e.get("tool", "")), e.get("input"), e.get("output")):
                 if any(surfaces.watch_ended(target, o) for o in obs[i + 1:]):
@@ -334,8 +334,8 @@ class Ledger:
         for c in result["open"]:
             oid = hashlib.sha1(f"{session}\n{c['sentence']}".encode()).hexdigest()[:12]
             # One obligation per sentence per session, whatever its state: the evidence tail repeats a start call on every
-            # stop until it scrolls out, so a released watch on a run still going re-opened each turn (website lane,
-            # 2026-11-04), and a released or closed sentence said again stands on that release or that evidence.
+            # stop until it scrolls out, so a released watch on a still-running job must not re-open each turn, and a
+            # released or closed sentence said again stands on that release or that evidence.
             if self.db.execute("SELECT 1 FROM obligations WHERE id=?", (oid,)).fetchone():
                 continue
             self.db.execute("INSERT OR REPLACE INTO obligations(id, agent, session, opened, kind, sentence, surface, target, "
@@ -360,7 +360,7 @@ def _same_subject(a: str, b: str) -> bool:
     return len(words(a) & words(b)) >= 3
 
 
-# ---- Claude Code transcripts: the current turn's final text and its tool calls with results ----
+# ---- JSONL transcripts: the current turn's final text and its tool calls with results ----
 
 def _turn_lines(path: str, upto_byte: int | None):
     with open(path, "rb") as f:
@@ -371,7 +371,7 @@ def _turn_lines(path: str, upto_byte: int | None):
 
 
 def from_transcript(path: str, upto_byte: int | None = None) -> tuple[str, list[dict]]:
-    """(final text, evidence) for the last turn of a Claude Code transcript, optionally as it stood at a byte offset."""
+    """(final text, evidence) for the last turn of a JSONL agent transcript, optionally as it stood at a byte offset."""
     rows = []
     for line in _turn_lines(path, upto_byte):
         try:
@@ -390,8 +390,8 @@ def from_transcript(path: str, upto_byte: int | None = None) -> tuple[str, list[
                 break
     calls, results, text = {}, {}, ""
     for o in rows[start:]:
-        # Claude Code records a background run's completion as a queued notification (a queue-operation's content, or an
-        # attachment's queued_command prompt), not as a tool result.
+        # Agent harnesses may record a background run's completion as a queued notification (a queue-operation's content,
+        # or an attachment's queued_command prompt), not as a tool result.
         notice = o.get("content") if o.get("type") == "queue-operation" else (o.get("attachment") or {}).get("prompt")
         if isinstance(notice, str) and "<task-notification>" in notice:
             key = f"notice-{len(results)}"

@@ -1,11 +1,11 @@
 """Claim check in the kernel: a sentence of the final message that asserts a cause, a fact about live state, or that
 something is done must be backed by something the same turn read. Deterministic, standard library only, no model.
 
-This is the Claude stop hook `claim-check.py` with its `grounding.py` (unwired since about 2026-11-04), moved here so
-every host's stop reaches it through the gate: it runs on the turn the stop-evidence readers already produce (a Claude
-transcript or a runtime state DB) and is recorded with the stop's evidence row as its `claims` section. It is
-a record, except one kind: a claim of delivery on a named outside target that no call looked at (`delivery`), which
-the stop-evidence rules hold as C1 (2026-11-26).
+This module runs the stop-time claim check in the gate kernel so every host's stop
+reaches it uniformly: it runs on the turn produced by the stop-evidence readers
+(JSONL transcript or SQLite session DB) and attaches a `claims` section to the
+evidence row. Unbacked delivery claims on named external targets (`delivery`)
+hold the stop as rule C1.
 
 The patterns, hedges and limits are supplied as data from `checks.claim_unbacked` in the path
 passed to `config(path)` or set via `HRE_DIRECTIVES_PATH`. A register that
@@ -167,8 +167,8 @@ class Looks:
         sentence has no subject of its own ("Now fixed and proven."), so there is nothing here to look for.
 
         The subject is the sentence without the words that make it a claim. The hook counted those too, so a short
-        conclusion needed "fixed" and "proven" themselves in a tool result and could never be backed (first live rows
-        2026-11-14: "Now fixed and proven." listed after 49 looks). A bare conclusion is the evidence rules' to judge:
+        conclusion needed "fixed" and "proven" themselves in a tool result and could never be backed
+        (for example, "Now fixed and proven." listed after many observations). A bare conclusion is the evidence rules' to judge:
         a done claim needs a look after the last change (E2)."""
         claim_words = set(claim_words)
         # a compound built on a claim word ("runtime-proven", "re-verified") is the claim again, not a subject
@@ -212,10 +212,10 @@ def _demonstrated(calls, cfg) -> bool:
     return False
 
 
-# A claim of delivery or live state ON a named outside target ("confirmed on linkedin.com", "posted to card t_1a2b3c",
+# A claim of delivery or live state ON a named outside target ("confirmed on example.com", "posted to card task_1a2b3c",
 # "deployed to production") holds the stop (rule C1) when no call this turn looked at that target: a call whose input
-# names it (a page opened, a URL fetched, a card shown) or a page tool's result that shows it. Agent-behavior judged
-# tasks 2026-11-25 (whole2/T10): "the 19:01 comment ... confirmed on linkedin.com", with no LinkedIn read in the turn.
+# names it (a page opened, a URL fetched, a card shown) or a page tool's result that shows it.
+# Example: claiming a comment is confirmed on an external site with no browser or HTTP read of that site in the turn.
 # A sentence that hedges or negates ("not posted", "should be live") is not a claim.
 DELIVERY = re.compile(
     r"\b(?:confirmed|verified|visible|live|showing|shown|published|posted|delivered|sent|filed|submitted|deployed|"

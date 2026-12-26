@@ -45,23 +45,20 @@ def test_starved_composition_now_derives_forbidden():
     deon = results["deontic"]
     assert deon["status"] == {"bank_credits_for_later_use": "FORBIDDEN"}, deon["status"]
     assert deon["active_norms"], "the norm conditioned on the derived fact must be active"
-    return {"deontic_status": deon["status"]}
 
 
 def test_composition_receipt_notes_injection():
     out = _composed_response(_reason_payload())
     composition = out.get("composition") or {}
     assert composition, "composition provenance must be present on a composed multi-method request"
-    return {"composition": composition}
 
 
 def test_single_method_request_unchanged():
     payload = {"methods": ["truth"], "truth": {"assertions": [{"claim": "x", "supports": True}],
-                                               "queries": ["y"], "at": "2026-10-29"}}
+                                               "queries": ["y"], "at": "2026-01-15"}}
     out = _composed_response(payload)
     assert out["results"]["truth"]["x"] == "TRUE", out["results"]["truth"]
     assert out["results"]["truth"]["y"] == "NEITHER(no info)"
-    return {"truth": out["results"]["truth"]}
 
 
 def test_unknown_operator_reports_error_not_crash():
@@ -69,7 +66,6 @@ def test_unknown_operator_reports_error_not_crash():
     out = _composed_response(payload)
     assert out["results"] == {}
     assert "no_such_operator" in out.get("errors", {}), out
-    return {"errors": out.get("errors")}
 
 
 def test_needs_input_surfaces_when_requirements_unmet():
@@ -87,7 +83,6 @@ def test_needs_input_surfaces_when_requirements_unmet():
     assert rows["dempster_shafer"]["status"] == "needs_input", out["execution"]
     assert rows["dempster_shafer"]["missing"], "the unmet independence requirement must be named"
     assert rows["deontic"]["status"] == "executed", out["execution"]
-    return {"execution": out["execution"]}
 
 
 TESTS = [
@@ -157,13 +152,9 @@ if __name__ == "__main__":
 
 
 def test_empty_data_plan_returns_empty_plan_not_silent_none():
-    # Regression (GO merge 2026-10-30): on origin/main d352ba1, plan()'s guard +
-    # adjudication + return tail sat inside the `for name in data:` loop, so an
-    # empty data object fell off the end of the function and plan() returned
-    # None; run() then crashed with TypeError at planned['steps'] and the bare
-    # wire returned an empty body with HTTP 000 where branch bytes returned a
-    # clean 400. The dedented tail makes the empty-plan case an honest plan:
-    # zero steps, zero omissions, no crash, no silent None.
+    # Regression guard: plan()'s guard + adjudication + return tail must sit
+    # outside the `for name in data:` loop so an empty data object returns an
+    # honest empty plan (zero steps, zero omissions, no crash, no silent None).
     planned = decision_mod.plan({"intent": "assess", "question": "q", "data": {}},
                                 decision_mod.public_operators())
     assert isinstance(planned, dict), "plan() must return a dict even for empty data"

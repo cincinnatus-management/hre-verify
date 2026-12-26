@@ -101,9 +101,8 @@ def plan(request, available):
     # A present-but-empty assertions list is not evidence: truth over nothing would
     # report a completed computation on values the person never gave,
     # and an empty section must not poison the turn status
-    # either (measured 2026-11-02: defeasible answered correctly, status incomplete,
-    # because the empty truth section added a needs_input step). Only a truth step
-    # with actual source assertions belongs in the plan.
+    # (an empty truth section would otherwise add a spurious needs_input step).
+    # Only a truth step with actual source assertions belongs in the plan.
     if supplied:
         add('truth', 'Source assertions require explicit unknown/false/both handling' +
             ('; conflicting sources observed: ' + ', '.join(contradictions) if contradictions else ''),
@@ -347,7 +346,7 @@ def run(request, operators):
         # to leave a derived condition unasserted (its assumptions record this),
         # so the executor carries the derivation forward; parallel isolated
         # execution previously left the dependent norm's condition unprovable
-        # (cross-contract fact starvation, measured 2026-10-29: deontic
+        # (cross-contract fact starvation: deontic
         # active_norms stayed empty while defeasible had accepted the trigger).
         if name == 'deontic' and isinstance(arguments.get('facts'), list):
             derived = sorted({atom for facts in derived_facts.values()
@@ -558,7 +557,7 @@ def execute_reason_request(payload, operators):
     Multi-method requests compose: derived conclusions reach dependent
     operators' facts through the same ledger decision.run() uses, so a
     defeasible-derived condition activates a deontic norm conditioned on it
-    (cross-contract fact starvation, measured 2026-10-29, previously left
+    (cross-contract fact starvation previously left
     active_norms [] on the bare wire surface). Single-method requests keep
     the bare operator value shape unchanged. The response keeps the wire
     shape {"results", "errors"} and adds execution rows plus composition
