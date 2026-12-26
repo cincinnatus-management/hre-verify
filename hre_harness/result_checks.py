@@ -577,7 +577,7 @@ def last_change_at(calls) -> float | None:
         name = str(call.get('name') or '')
         args = call.get('input') if isinstance(call.get('input'), dict) else {}
         command = str(args.get('command') or args.get('cmd') or '')
-        if name in ORDER_READS or call.get('class') == 'observe' or name.startswith('mcp__ccd_turn__') or \
+        if name in ORDER_READS or call.get('class') == 'observe' or name.startswith('mcp__turn__') or \
                 _verify_only(command):
             continue
         newest = at if newest is None else max(newest, at)
@@ -858,8 +858,8 @@ def attach(result: dict, turn: dict, deadline: float | None = None, skip=None, a
            spawn: bool = False) -> dict:
     """Add the `result` section to an evidence result of a readable turn; would_hold also holds for it.
 
-    `asked` False: the turn's host never asks its agents to state a result (NOTE reaches an agent through the Claude
-    host hooks only), so the section counts what the turn changed and holds nothing, unless the turn wrote the file
+    `asked` False: the turn's host never asks its agents to state a result (result prompts reach an agent through
+    configured host hooks only), so the section counts what the turn changed and holds nothing, unless the turn wrote the file
     itself (for example, a worker agent explicitly executing a work order). When an agent was not prompted for a result
     file, absence of the file is recorded without holding.
     `spawn` True (a stop that can be held): an order_verify check may start its verify and wait for it."""

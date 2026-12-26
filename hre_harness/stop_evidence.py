@@ -10,7 +10,7 @@ E3  cited things exist: absolute Windows paths in the final message exist, and h
     in the turn's repository (`git rev-parse --verify`, hidden, 2 s each, skipped when there is no repository).
 
 `evaluate(turn)` returns a small result (counts, at most 5 items of at most 80 characters per list) and
-`hold_text(result)` the fixed text of a hold, built only from that result. `read_claude_turn(path)` reads the current
+`hold_text(result)` the fixed text of a hold, built only from that result. `read_jsonl_turn(path)` reads the current
 turn of a JSONL agent transcript for the gate; a turn it cannot read is `{"unreadable": True}`, never a hold.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ CHANGE_TOOLS = {'Edit', 'Write', 'MultiEdit', 'NotebookEdit'}
 OBSERVE_TOOLS = {'Read', 'Grep', 'Glob', 'Monitor', 'BashOutput', 'TaskOutput'}
 # The agent's own bookkeeping is not the work a claim is about: a memory note, a scratchpad file or a hand-over note
 # written after the work must not trigger an E2 hold.
-BOOKKEEPING = re.compile(r"(?i)\\\.claude\\projects\\[^\\]+\\memory\\|\\side-session-notes\\|\\temp\\claude\\|"
+BOOKKEEPING = re.compile(r"(?i)\\\.agent\\projects\\[^\\]+\\memory\\|\\side-session-notes\\|\\temp\\agent\\|"
                          r"\\scratchpad\\|\\\.hre(?:\\|$)")
 # Writing the stated result (.hre\result.json, or making its .hre folder) is what the note asks for, not the work a
 # claim is about.
@@ -1080,8 +1080,8 @@ WAIT = re.compile(r"\b(I'll|I will) [^.\n\"]{0,80}\b(once|when) (it|this|that|th
                   r"(finish(es)?|complete[sd]?|land[s]?|is done|are done)\b", re.I)
 SCHEDULED = re.compile(r"\b(at \d{1,2}:\d{2}|tomorrow|tonight|next (scheduled )?run|scheduled run|timer|cron|"
                        r"\d{1,2}:\d{2} run)\b", re.I)
-BACKGROUND_TOOLS = ('Workflow', 'Agent', 'Task', 'mcp__ccd_session__start_session',
-                    'mcp__ccd_session__hand_off_to_session')
+BACKGROUND_TOOLS = ('Workflow', 'Agent', 'Task', 'mcp__session__start_session',
+                    'mcp__session__hand_off_to_session')
 LAUNCH_ID = re.compile(r"(?:with ID:?|task[-_ ]?id[>:=\s\"]+|agentId[\"':\s]+)\s*([A-Za-z0-9_-]{6,})|(local_[0-9a-f-]{36})",
                        re.I)
 NOTICE_ID = re.compile(r"<task-id>([^<]+)</task-id>")
@@ -1240,7 +1240,7 @@ def requested_acts(request: str) -> list[tuple[str, str, str]]:
 
 # the agent's own planning and tool loading: neither a look at the work nor the work
 NOT_WORK = re.compile(r"^(?:TodoWrite|ToolSearch|Skill|AskUserQuestion|EnterPlanMode|ExitPlanMode|ListMcpResourcesTool)$|"
-                      r"^mcp__ccd_turn__|mark_chapter$")
+                      r"^mcp__turn__|mark_chapter$")
 
 
 def _acts(call) -> bool:
@@ -1477,7 +1477,7 @@ def _text_of(content) -> str:
     return ''
 
 
-def read_claude_turn(path, end: int | None = None, max_scan: int = MAX_SCAN, max_line: int = MAX_LINE,
+def read_jsonl_turn(path, end: int | None = None, max_scan: int = MAX_SCAN, max_line: int = MAX_LINE,
                      max_result: int = MAX_RESULT) -> dict:
     """The current turn of a JSONL agent transcript: scanned backward from `end` (default: the end of the file) to
     the last real user message, at most `max_scan` bytes, never parsing a line longer than `max_line`, each tool
@@ -1740,7 +1740,7 @@ def _sqlite_session_items(tool_calls) -> list:
 
 def read_sqlite_session_turn(state_db, session_id, final=None, max_result: int = MAX_RESULT,
                              max_rows: int = SQLITE_SESSION_MAX_ROWS, started=None, until=None) -> dict:
-    """The turn in flight of one SQLite-backed session, read-only from state.db, in read_claude_turn's shape.
+    """The turn in flight of one SQLite-backed session, read-only from state.db, in read_jsonl_turn's shape.
     `final` is the message the stop hook holds before persistence.
     `started` is when the host saw the run's first tool call: the turn opens at the last row that can open one at or
     before it (`turn_from` 'host'); without it, at the last such row (`turn_from` 'rows')."""
@@ -1851,12 +1851,12 @@ def _stamp(value) -> float | None:
 
 def check_transcript(path, cwd=None, today=None, deadline=None, end=None, now=None, final=None,
                      spawn: bool = False) -> dict:
-    """read_claude_turn then evaluate; the request's cwd wins over the transcript's. A readable turn's result also
+    """read_jsonl_turn then evaluate; the request's cwd wins over the transcript's. A readable turn's result also
     carries the stated result's checks (hre_harness/result_checks.py, its `result` section). A `sqlite:` target
     (sqlite_session_target) reads the turn from state.db, with `final` as the message the stop hook held."""
     sq_session = _sqlite_session_parts(path)
     turn = (read_sqlite_session_turn(sq_session[0], sq_session[1], final=final, started=sq_session[2]) if sq_session
-            else read_claude_turn(path, end=end))
+            else read_jsonl_turn(path, end=end))
     _mark('turn_read')
     if not turn.get('unreadable') and isinstance(cwd, str) and cwd:
         turn['cwd'] = cwd

@@ -243,7 +243,7 @@ def _target_terms(target: str) -> list[str]:
 def delivery_unbacked(calls, final: str, cfg, text_of) -> list[dict]:
     """[{'target', 'text'}] for each delivery claim on a named target that no call this turn looked at."""
     lookers = [c for c in calls if str(c.get('name') or '') not in cfg['mutating']
-               and not str(c.get('name') or '').startswith('mcp__ccd_turn__')]
+               and not str(c.get('name') or '').startswith('mcp__turn__')]
     out = []
     for s, full in sentences(final):
         if any(h.search(s) for h in cfg['hedges']):

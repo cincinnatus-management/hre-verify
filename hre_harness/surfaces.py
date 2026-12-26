@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, asdict
 SURFACES = ("web", "phone", "app", "board", "post", "service")
 PROXY = "proxy"
 SELF = "self"       # messages, briefs, writes and edits: what the agent itself said or wrote, never a source
-_SELF = re.compile(r"^(SendMessage|Agent|Task|Workflow|Write|Edit|MultiEdit|NotebookEdit|mcp__ccd_\w+|write_file|edit_file)$")
+_SELF = re.compile(r"^(SendMessage|Agent|Task|Workflow|Write|Edit|MultiEdit|NotebookEdit|mcp__turn_\w+|mcp__session_\w+|write_file|edit_file)$")
 
 _URL = re.compile(r"https?://[^\s)\]>\"']+", re.I)
 _DOMAIN = re.compile(r"(?<![a-z0-9-])((?:[a-z0-9-]{1,63}\.)+(?:com|org|net|io|ai|dev|co|us|app|gov))\b", re.I)
@@ -586,7 +586,7 @@ _SHELL_TOOLS = re.compile(r"^(PowerShell|Bash|shell|terminal|execute_code|mcp__W
                           r"mcp__Desktop_Commander__start_process|mcp__Desktop_Commander__interact_with_process|"
                           r"mcp__terminal__run_in_terminal)$")
 _NOT_ACTS = re.compile(r"^(Write|Edit|MultiEdit|NotebookEdit|Read|Glob|Grep|LS|Agent|Task|SendMessage|Workflow|ToolSearch|"
-                       r"Skill|AskUserQuestion|read_file|write_file|edit_file|list_files|mcp__ccd_\w+|mcp__hreh-corpus__\w+|"
+                       r"Skill|AskUserQuestion|read_file|write_file|edit_file|list_files|mcp__turn_\w+|mcp__session_\w+|mcp__corpus__\w+|"
                        r"mcp__visualize__\w+)$")
 
 
@@ -621,7 +621,7 @@ _LITERAL = re.compile(r"'[^'\n]*'|\"(?:[^\"\\\n]|\\.)*\"")
 
 def unquoted(command: str) -> str:
     """The command with its string literals and here-strings removed: what it runs, not what it mentions.
-    A search pattern containing 'claude -p' or a commit message naming 'ollama serve' runs neither."""
+    A search pattern containing 'agent -p' or a commit message naming 'ollama serve' runs neither."""
     return _LITERAL.sub(" ", _HERE.sub(" ", command))
 
 
@@ -660,7 +660,7 @@ def act_gate(call_text: str, acts: list[dict], evidence_texts=(), because: str =
 # Reading, searching and recalling act on nothing: a seat may read about a closed topic (to report on it, or to check
 # that nothing touches it). Doing the work (a command, code, a write, a card, a delegation, a send) is the act.
 _READS = re.compile(r"^(read_file|search_files|skill_view|session_search|web_search|memory|Read|Glob|Grep|LS|ToolSearch|"
-                    r"kanban_(?:list|show)|desk_list)$|^mcp__hreh-corpus__")
+                    r"kanban_(?:list|show)|desk_list)$|^mcp__corpus__")
 
 
 # A shell command that only reads (each step is cat, grep, head, ls, echo, ...) acts on nothing either:

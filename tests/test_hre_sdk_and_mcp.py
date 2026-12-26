@@ -249,7 +249,9 @@ class TestHREMCPServer(unittest.TestCase):
                         raw = r.read()
                         return r.status, json.loads(raw.decode("utf-8")) if raw else None
                 except urllib.error.HTTPError as e:
-                    return e.code, None
+                    code = e.code
+                    e.close()
+                    return code, None
 
             code, out = post({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
             self.assertEqual(code, 200)

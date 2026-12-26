@@ -85,7 +85,6 @@ def has_result_file(cwd) -> bool:
 # Agent hosts may truncate hook prompt injections to a preview and file path once text exceeds
 # 10,000 characters without requiring the agent to open the file, so turn-start output stays under this cap.
 AGENT_CONTEXT_LIMIT = 9500
-CLAUDE_CONTEXT_LIMIT = AGENT_CONTEXT_LIMIT
 PROMPT_INDEX_LIMIT = 4500
 
 
@@ -258,7 +257,7 @@ TRANSIENT = re.compile(r'(?i)\btime[ds]?\s?outs?\b|\btimed out\b|\bconnection (?
 EXPIRE_SECONDS = 15 * 60     # a failure older than this is not directed: the world it ran in has moved on
 # Folders many sessions work in at once: a drive root, the profile, and its shared roots (not their subfolders).
 SHARED_FOLDERS = re.compile(r'(?i)^[a-z]:\\?$|^[a-z]:\\users\\[^\\]+$|^[a-z]:\\users\\[^\\]+\\(?:appdata|'
-                            r'appdata\\local|appdata\\roaming|appdata\\local\\temp|\.claude|\.codex|desktop|documents|'
+                            r'appdata\\local|appdata\\roaming|appdata\\local\\temp|\.agent|\.config|desktop|documents|'
                             r'downloads)$|^[a-z]:\\windows(?:\\|$)')
 WRITES = re.compile(r'(?i)[;&|>]|\b(?:set-content|out-file|add-content|tee|tee-object|new-item|remove-item|'
                     r'move-item|copy-item|rename-item)\b')
