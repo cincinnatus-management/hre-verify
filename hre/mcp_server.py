@@ -1,8 +1,8 @@
-"""Standalone pure-stdlib MCP server for the Hybrid Reasoning Engine (HRE).
+"""Standalone pure-stdlib MCP server for hre-verify.
 
 Speaks MCP JSON-RPC 2.0 (protocolVersion 2025-06-18) over stdio (default) or
 loopback Streamable HTTP (`--http [PORT]`, default 47950). Zero third-party
-dependencies, zero `hre_harness` imports, zero host-specific paths.
+dependencies and zero host-specific paths.
 """
 from __future__ import annotations
 
@@ -87,6 +87,18 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["assertions"],
         },
     },
+    {
+        "name": "hre_check_gate",
+        "description": "Run the hre_harness completion gate on an agent response and tool observations to flag unverified live claims backed only by proxy checks.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "response_text": {"type": "string"},
+                "observations": {"type": "array"},
+            },
+            "required": ["response_text", "observations"],
+        },
+    },
 ]
 
 
@@ -122,6 +134,10 @@ def _validate_args(name: str, args: Any) -> dict[str, Any]:
         for idx, item in enumerate(out.get("assertions") or []):
             if not isinstance(item, dict):
                 raise ValueError(f"assertions[{idx}] must be an object")
+    if name == "hre_check_gate":
+        for idx, item in enumerate(out.get("observations") or []):
+            if not isinstance(item, dict):
+                raise ValueError(f"observations[{idx}] must be an object")
     return out
 
 
@@ -153,6 +169,8 @@ def dispatch_tool(name: str, raw_args: Any) -> Any:
             assumptions=a.get("assumptions"),
             question=str(a.get("question") or "Verify claims and normative/epistemic constraints"),
         )
+    if name == "hre_check_gate":
+        return sdk.evaluate_gate(a["response_text"], a["observations"])
     raise KeyError(f"unknown tool {name!r}")
 
 

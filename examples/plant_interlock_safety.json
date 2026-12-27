@@ -1,0 +1,14 @@
+{
+  "question": "Allow chiller Line 2 restart during sensor disagreement",
+  "at": 15,
+  "assertions": [
+    {"claim": "discharge_pressure_ok", "supports": true, "source": "scada_trend", "valid_from": 0},
+    {"claim": "discharge_pressure_ok", "supports": false, "source": "local_gauge", "valid_from": 10},
+    {"claim": "maintenance_lockout", "supports": true, "source": "cmms_work_order", "valid_from": 0}
+  ],
+  "facts": ["maintenance_lockout"],
+  "defeasible_rules": [
+    {"name": "default_start", "premises": ["discharge_pressure_ok"], "conclusion": "safe_to_start", "priority": 1},
+    {"name": "loto_override", "premises": ["maintenance_lockout"], "conclusion": {"not": "safe_to_start"}, "priority": 10}
+  ]
+}

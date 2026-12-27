@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hre-verify"
-version = "0.1.2"
-description = "Pure-stdlib deterministic formal verification engine (23 reasoning families), anti-theater runtime gate, and 50-case ground-truth benchmark."
+version = "0.2.0"
+description = "Zero-dependency deterministic verification CLI, policy gate, MCP server, and 50-case benchmark for AI workflows."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 license = "Apache-2.0"
 authors = [{ name = "Cincinnatus Management LLC", email = "info@cincinnatusmanagement.com" }]
-keywords = ["verification", "formal-reasoning", "dempster-shafer", "belnap", "deontic", "defeasible", "causal", "mcp", "ai-agents"]
+keywords = ["verification", "ai-agents", "policy-gate", "benchmark", "mcp", "deterministic", "python"]
 
 [project.urls]
 Homepage = "https://github.com/cincinnatus-management/hre-verify"
@@ -24,7 +24,7 @@ hre-mcp = "hre.mcp_server:main"
 hre-benchmark = "scripts.benchmark_hre_vs_llm:main"
 
 [tool.setuptools]
-packages = ["hre", "hre_harness", "hre_harness.catalog", "hre_harness.factory", "scripts"]
+packages = ["hre", "hre_harness", "hre_harness.catalog", "scripts"]
 
 [tool.setuptools.package-data]
 "hre_harness.catalog" = ["verification_benchmark_50.json"]

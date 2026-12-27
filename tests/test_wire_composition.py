@@ -17,7 +17,7 @@ import sys
 import json
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hre import decision as decision_mod  # noqa: E402
 
@@ -97,9 +97,11 @@ TESTS = [
 
 
 def test_wire_emits_interactive_inquiry_on_open_fork():
-    # The engine is not an answer machine. When a fork stays open (a truth
-    # contradiction + a Pareto trade-off), the live wire returns an
-    # interactive inquiry when the optional hre.inquiry module is present.
+    # The engine is not an answer machine. When the optional hre.inquiry module
+    # is present, the live wire returns an interactive inquiry; when excluded
+    # from the minimal public package, execute_reason_request degrades cleanly.
+    import importlib.util
+
     payload = {"methods": ["truth", "pareto"], "question": "which?",
                "truth": {"assertions": [{"claim": "g", "supports": True},
                                         {"claim": "g", "supports": False}],
@@ -109,6 +111,9 @@ def test_wire_emits_interactive_inquiry_on_open_fork():
                    {"name": "b", "objectives": {"m": 0.3, "s": 0.9}}],
                    "directions": {"m": "max", "s": "max"}}}
     out = decision_mod.execute_reason_request(payload, decision_mod.public_operators())
+    if importlib.util.find_spec("hre.inquiry") is None:
+        assert "inquiry_error" in out and out["results"]["truth"]["g"] == "BOTH(contradiction)", out
+        return
     inq = out.get("inquiry")
     assert inq, f"wire must carry inquiry: {list(out)}"
     assert inq["status"] == "needs_clarification", inq["status"]
@@ -125,6 +130,8 @@ def test_wire_inquiry_conditional_when_resolved():
     # The other side of the contract: sources agree + one dominant alternative ->
     # no fork stays open, so NO question; status 'conditional_result' because the
     # answer holds for the supplied inputs, which the executor did not validate.
+    import importlib.util
+
     payload = {"methods": ["truth", "pareto"], "question": "control",
                "truth": {"assertions": [{"claim": "ok", "supports": True},
                                         {"claim": "ok", "supports": True}],
@@ -134,6 +141,9 @@ def test_wire_inquiry_conditional_when_resolved():
                    {"name": "b", "objectives": {"m": 0.2, "s": 0.1}}],
                    "directions": {"m": "max", "s": "max"}}}
     out = decision_mod.execute_reason_request(payload, decision_mod.public_operators())
+    if importlib.util.find_spec("hre.inquiry") is None:
+        assert "inquiry_error" in out and out["results"]["truth"]["ok"] == "TRUE", out
+        return
     inq = out.get("inquiry")
     assert inq and inq["status"] == "conditional_result", inq
     assert not inq["open_forks"] and inq["settled_answers"]

@@ -148,7 +148,7 @@ class TestHREMCPServer(unittest.TestCase):
             names = {t["name"] for t in listed["result"]["tools"]}
             self.assertEqual(
                 names,
-                {"hre_list_families", "hre_run_operator", "hre_plan_only", "hre_decide", "hre_verify_claims"},
+                {"hre_list_families", "hre_run_operator", "hre_plan_only", "hre_decide", "hre_verify_claims", "hre_check_gate"},
             )
 
             fams = send({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "hre_list_families", "arguments": {}}})
@@ -188,6 +188,21 @@ class TestHREMCPServer(unittest.TestCase):
             })
             self.assertFalse(ver["result"].get("isError"))
             self.assertIn("CONTRADICTION", json.loads(ver["result"]["content"][0]["text"])["flags"])
+
+            gate = send({
+                "jsonrpc": "2.0", "id": 51, "method": "tools/call",
+                "params": {
+                    "name": "hre_check_gate",
+                    "arguments": {
+                        "response_text": "The checkout page at https://shop.example.com/checkout is live and fixed.",
+                        "observations": [{"tool": "PowerShell", "input": {"command": "pytest"}, "output": "12 passed"}],
+                    },
+                },
+            })
+            self.assertFalse(gate["result"].get("isError"))
+            gate_val = json.loads(gate["result"]["content"][0]["text"])
+            self.assertEqual(gate_val["verdict"], "BLOCKED")
+            self.assertFalse(gate_val["may_stop"])
 
             # Bad arguments rejected cleanly without crashing server (including falsy non-dicts and non-finite floats)
             bad = send({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "hre_run_operator", "arguments": {"operator": 123}}})
@@ -255,7 +270,7 @@ class TestHREMCPServer(unittest.TestCase):
 
             code, out = post({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}})
             self.assertEqual(code, 200)
-            self.assertEqual(len(out["result"]["tools"]), 5)
+            self.assertEqual(len(out["result"]["tools"]), 6)
 
             code, _ = post({"jsonrpc": "2.0", "method": "notifications/initialized"})
             self.assertEqual(code, 202)

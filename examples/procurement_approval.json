@@ -1,0 +1,14 @@
+{
+  "question": "Approve PO #4821 under conflicting vendor quotes and spending limits",
+  "at": 10,
+  "assertions": [
+    {"claim": "vendor_quote_matches_po", "supports": true, "source": "sales_email", "valid_from": 0},
+    {"claim": "vendor_quote_matches_po", "supports": false, "source": "erp_price_list", "valid_from": 5},
+    {"claim": "budget_over_limit", "supports": true, "source": "finance_ledger", "valid_from": 0}
+  ],
+  "facts": ["budget_over_limit"],
+  "norms": [
+    {"modality": "O", "act": "release_po_4821", "when": "true", "priority": 5},
+    {"modality": "F", "act": "release_po_4821", "when": "budget_over_limit", "priority": 5}
+  ]
+}

@@ -20,9 +20,15 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install pure-stdlib package
         run: python -m pip install --no-deps .
-      - name: Verify CLI lists 23 families
-        run: hre-verify families
-      - name: Run unit tests
-        run: python -m unittest tests/test_hre_sdk_and_mcp.py tests/test_verification_benchmark_suite.py
+      - name: Check warning-free CLI and templates
+        run: |
+          python -W error -m hre --help
+          python -W error -m hre.sdk --help
+          hre-verify families
+          hre-verify verify -i examples/procurement_approval.json
+          hre-verify verify -i examples/plant_interlock_safety.json
+          hre-verify gate -i examples/agent_completion_gate.json
+      - name: Run full test suite
+        run: python -W error -m unittest discover -s tests -v
       - name: Run deterministic 50-case benchmark
         run: python -I scripts/benchmark_hre_vs_llm.py --hre-only --out-dir benchmark-out

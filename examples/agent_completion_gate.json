@@ -1,0 +1,10 @@
+{
+  "response_text": "The checkout page at https://shop.example.com/checkout is live and fixed. All 42 tests passed.",
+  "observations": [
+    {
+      "tool": "PowerShell",
+      "input": {"command": "pytest tests/test_checkout.py"},
+      "output": "42 passed in 1.4s"
+    }
+  ]
+}
